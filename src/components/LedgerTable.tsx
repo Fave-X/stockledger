@@ -1,0 +1,316 @@
+import { ArrowDown, ArrowUp, Download, MoreHorizontal } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { ActivityRegime, TokenMetrics } from '../../shared/types.ts';
+import {
+  formatNumber,
+  formatPct,
+  formatUsd,
+  regimeMeta,
+  transferModelLabel,
+} from '../utils/format.ts';
+
+interface LedgerTableProps {
+  tokens: TokenMetrics[];
+  searchQuery: string;
+  onSelectToken: (token: TokenMetrics) => void;
+}
+
+type SortKey =
+  | 'symbol'
+  | 'issuedValueUsd'
+  | 'volume24hUsd'
+  | 'liquidityUsd'
+  | 'priceUsd';
+
+export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableProps) {
+  const [regimeTab, setRegimeTab] = useState<'all' | ActivityRegime>('all');
+  const [chainFilter, setChainFilter] = useState('all');
+  const [sortKey, setSortKey] = useState<SortKey>('issuedValueUsd');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+
+  const chains = useMemo(
+    () => Array.from(new Map(tokens.map((t) => [t.chainId, t.chainName])).entries()),
+    [tokens],
+  );
+
+  const counts = useMemo(
+    () => ({
+      all: tokens.length,
+      'active-trading': tokens.filter((t) => t.activityRegime === 'active-trading').length,
+      'liquid-quiet': tokens.filter((t) => t.activityRegime === 'liquid-quiet').length,
+      'thin-depth': tokens.filter((t) => t.activityRegime === 'thin-depth').length,
+      dormant: tokens.filter((t) => t.activityRegime === 'dormant').length,
+    }),
+    [tokens],
+  );
+
+  const maxSupplyUsd = useMemo(
+    () => Math.max(1, ...tokens.map((t) => t.issuedValueUsd)),
+    [tokens],
+  );
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tokens
+      .filter((t) => {
+        if (regimeTab !== 'all' && t.activityRegime !== regimeTab) return false;
+        if (chainFilter !== 'all' && t.chainId !== chainFilter) return false;
+        if (!q) return true;
+        return (
+          t.symbol.toLowerCase().includes(q) ||
+          t.name.toLowerCase().includes(q) ||
+          t.underlyingTicker.toLowerCase().includes(q) ||
+          t.issuerName.toLowerCase().includes(q) ||
+          t.address.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const mul = sortDir === 'asc' ? 1 : -1;
+        if (sortKey === 'symbol') return a.symbol.localeCompare(b.symbol) * mul;
+        return (a[sortKey] - b[sortKey]) * mul;
+      });
+  }, [tokens, searchQuery, regimeTab, chainFilter, sortKey, sortDir]);
+
+  function toggleSort(key: SortKey) {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('desc');
+    }
+  }
+
+  function exportCsv() {
+    const headers = [
+      'Symbol',
+      'Underlying',
+      'Issuer',
+      'Chain',
+      'TransferModel',
+      'TotalSupply',
+      'PriceUSD',
+      'IssuedValueUSD',
+      'Volume24hUSD',
+      'LiquidityUSD',
+      'TurnoverPct',
+      'Regime',
+      'Address',
+    ];
+    const rows = filtered.map((t) => [
+      t.symbol,
+      t.underlyingTicker,
+      t.issuerName,
+      t.chainName,
+      t.transferModel,
+      t.totalSupply.toFixed(2),
+      t.priceUsd.toFixed(2),
+      t.issuedValueUsd.toFixed(2),
+      t.volume24hUsd.toFixed(2),
+      t.liquidityUsd.toFixed(2),
+      (t.turnoverRatio * 100).toFixed(3),
+      t.activityRegime,
+      t.address,
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'stockledger-tokens.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const SortIcon = ({ col }: { col: SortKey }) => {
+    if (sortKey !== col) return null;
+    return sortDir === 'asc' ? <ArrowUp size={11} /> : <ArrowDown size={11} />;
+  };
+
+  return (
+    <section className="card" aria-label="Tokenised stocks ledger">
+      <div className="table-toolbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <h2 className="card-title">Tokenised stocks</h2>
+          <div className="filter-tabs" role="tablist">
+            {(
+              [
+                ['all', 'All', counts.all],
+                ['active-trading', 'Active', counts['active-trading']],
+                ['liquid-quiet', 'Quiet', counts['liquid-quiet']],
+                ['thin-depth', 'Thin', counts['thin-depth']],
+                ['dormant', 'Dormant', counts.dormant],
+              ] as const
+            ).map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                className={`filter-tab ${regimeTab === key ? 'active' : ''}`}
+                onClick={() => setRegimeTab(key)}
+              >
+                <span>{label}</span>
+                <span className="filter-count tabular">{count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <select
+            value={chainFilter}
+            onChange={(e) => setChainFilter(e.target.value)}
+            aria-label="Filter by chain"
+            style={{
+              height: 32,
+              padding: '0 10px',
+              borderRadius: 9,
+              border: '1px solid #E8E8E3',
+              background: '#FFFFFF',
+              fontSize: 12.5,
+              color: '#141513',
+            }}
+          >
+            <option value="all">All chains</option>
+            {chains.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="header-icon-btn"
+            style={{ width: 32, height: 32, borderRadius: 9 }}
+            onClick={exportCsv}
+            title="Export filtered table to CSV"
+            aria-label="Export CSV"
+          >
+            <Download size={14} />
+          </button>
+        </div>
+      </div>
+
+      <div className="table-scroll">
+        <table className="crate-table">
+          <thead>
+            <tr>
+              <th>
+                <button type="button" className="th-sort" onClick={() => toggleSort('symbol')}>
+                  Token <SortIcon col="symbol" />
+                </button>
+              </th>
+              <th>Issuer &amp; Chain</th>
+              <th className="num-col">
+                <button
+                  type="button"
+                  className="th-sort"
+                  onClick={() => toggleSort('issuedValueUsd')}
+                >
+                  Issued supply <SortIcon col="issuedValueUsd" />
+                </button>
+              </th>
+              <th className="num-col">
+                <button
+                  type="button"
+                  className="th-sort"
+                  onClick={() => toggleSort('volume24hUsd')}
+                >
+                  24h Vol <SortIcon col="volume24hUsd" />
+                </button>
+              </th>
+              <th className="num-col">
+                <button
+                  type="button"
+                  className="th-sort"
+                  onClick={() => toggleSort('priceUsd')}
+                >
+                  Price <SortIcon col="priceUsd" />
+                </button>
+              </th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={7} style={{ textAlign: 'center', padding: 28, color: '#6B6E6A' }}>
+                  No tokenised stock deployments match the current filters.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((token) => {
+                const meta = regimeMeta(token.activityRegime);
+                const supplyBarPct = Math.max(
+                  4,
+                  Math.min(100, (token.issuedValueUsd / maxSupplyUsd) * 100),
+                );
+                const barColor =
+                  token.activityRegime === 'dormant'
+                    ? '#DC2626'
+                    : token.activityRegime === 'thin-depth'
+                      ? '#D97706'
+                      : '#141513';
+
+                return (
+                  <tr key={token.id} onClick={() => onSelectToken(token)}>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div className="ticker-thumb">{token.underlyingTicker}</div>
+                        <div>
+                          <div style={{ fontWeight: 600, color: '#141513' }}>
+                            {token.symbol}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
+                            {token.underlyingName}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 500 }}>{token.issuerName}</div>
+                      <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
+                        {token.chainName} · {transferModelLabel(token.transferModel)}
+                      </div>
+                    </td>
+                    <td className="num-col">
+                      <div className="supply-bar-cell">
+                        <div>
+                          <div style={{ fontWeight: 600 }}>{formatUsd(token.issuedValueUsd)}</div>
+                          <div style={{ fontSize: 11, color: '#9A9D98' }}>
+                            {formatNumber(token.totalSupply, 0)} sh
+                          </div>
+                        </div>
+                        <div className="mini-bar-track" title="Relative issued supply">
+                          <div
+                            className="mini-bar-fill"
+                            style={{ width: `${supplyBarPct}%`, background: barColor }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="num-col">
+                      <div style={{ fontWeight: 600 }}>{formatUsd(token.volume24hUsd)}</div>
+                      <div style={{ fontSize: 11, color: '#9A9D98' }}>
+                        {formatPct(token.turnoverRatio, true)}
+                      </div>
+                    </td>
+                    <td className="num-col">{formatUsd(token.priceUsd)}</td>
+                    <td>
+                      <span className={meta.pillClass}>
+                        <span className="pill-dot" />
+                        {meta.label}
+                      </span>
+                    </td>
+                    <td className="num-col" style={{ color: '#9A9D98' }}>
+                      <MoreHorizontal size={15} />
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

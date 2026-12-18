@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { OverviewResponse, TokenMetrics } from '../shared/types.ts';
+import { fetchOverview } from './api/client.ts';
+import { ActivitySignalsPanel } from './components/ActivitySignalsPanel.tsx';
+import { ChainFeedPanel } from './components/ChainFeedPanel.tsx';
+import { DistributionPanel } from './components/DistributionPanel.tsx';
+import { LedgerTable } from './components/LedgerTable.tsx';
+import { MethodologyView } from './components/MethodologyView.tsx';
+import { Sidebar, type NavSection } from './components/Sidebar.tsx';
+import { SignalStrip } from './components/SignalStrip.tsx';
+import { SupplyVolumeChart } from './components/SupplyVolumeChart.tsx';
+import { TokenDossierDrawer } from './components/TokenDossierDrawer.tsx';
+import { TopBar } from './components/TopBar.tsx';
+import { UnderlyingComparisonView } from './components/UnderlyingComparisonView.tsx';
+
+export function App() {
+  const [activeSection, setActiveSection] = useState<NavSection>('overview');
+  const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [selectedToken, setSelectedToken] = useState<TokenMetrics | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadData = useCallback(async (force = false) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchOverview(force);
+      setOverview(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load data');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData(false);
+  }, [loadData]);
+
+  return (
+    <div className="crate-shell">
+      <Sidebar
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        liveCount={
+          overview ? overview.summary.liveCount + overview.summary.partialCount : 0
+        }
+        totalCount={overview?.summary.totalDeployments ?? 20}
+      />
+
+      <main className="workspace">
+        <TopBar
+          activeSection={activeSection}
+          onSelectSection={setActiveSection}
+          summary={overview?.summary ?? null}
+          lastUpdated={overview?.lastUpdated ?? null}
+          loading={loading}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onRefresh={() => void loadData(true)}
+        />
+
+        {error && (
+          <div
+            className="card"
+            style={{ borderColor: '#DC2626', color: '#DC2626', background: '#FEE2E2' }}
+          >
+            <strong>Error loading tracker data:</strong> {error}
+          </div>
+        )}
+
+        {!overview && loading ? (
+          <div className="card" style={{ padding: 40, textAlign: 'center', color: '#6B6E6A' }}>
+            Querying EVM &amp; Solana RPCs and DexScreener liquidity pools...
+          </div>
+        ) : null}
+
+        {overview && activeSection === 'overview' && (
+          <>
+            <SignalStrip summary={overview.summary} onNavigate={setActiveSection} />
+
+            <div className="row-analytics">
+              <SupplyVolumeChart
+                summary={overview.summary}
+                tokens={overview.tokens}
+                onSelectToken={setSelectedToken}
+              />
+              <ActivitySignalsPanel
+                tokens={overview.tokens}
+                onSelectToken={setSelectedToken}
+                onNavigate={setActiveSection}
+              />
+            </div>
+
+            <div className="row-operations">
+              <LedgerTable
+                tokens={overview.tokens}
+                searchQuery={searchQuery}
+                onSelectToken={setSelectedToken}
+              />
+              <ChainFeedPanel byChain={overview.byChain} onNavigate={setActiveSection} />
+            </div>
+          </>
+        )}
+
+        {overview && activeSection === 'underlying' && (
+          <UnderlyingComparisonView
+            groups={overview.byUnderlying}
+            onSelectToken={setSelectedToken}
+          />
+        )}
+
+        {overview && activeSection === 'issuers' && (
+          <DistributionPanel
+            mode="issuer"
+            byChain={overview.byChain}
+            byIssuer={overview.byIssuer}
+          />
+        )}
+
+        {overview && activeSection === 'chains' && (
+          <DistributionPanel
+            mode="chain"
+            byChain={overview.byChain}
+            byIssuer={overview.byIssuer}
+          />
+        )}
+
+        {activeSection === 'sources' && <MethodologyView />}
+      </main>
+
+      {selectedToken && overview && (
+        <TokenDossierDrawer
+          token={selectedToken}
+          allTokens={overview.tokens}
+          onClose={() => setSelectedToken(null)}
+          onSelectToken={setSelectedToken}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

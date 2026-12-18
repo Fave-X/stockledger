@@ -1,0 +1,242 @@
+import { Check, Copy, ExternalLink, X } from 'lucide-react';
+import { useState } from 'react';
+import type { TokenMetrics } from '../../shared/types.ts';
+import {
+  formatNumber,
+  formatPct,
+  formatUsd,
+  regimeMeta,
+  shortAddress,
+  transferModelLabel,
+} from '../utils/format.ts';
+
+interface TokenDossierDrawerProps {
+  token: TokenMetrics;
+  allTokens: TokenMetrics[];
+  onClose: () => void;
+  onSelectToken: (token: TokenMetrics) => void;
+}
+
+export function TokenDossierDrawer({
+  token,
+  allTokens,
+  onClose,
+  onSelectToken,
+}: TokenDossierDrawerProps) {
+  const [copied, setCopied] = useState(false);
+
+  const meta = regimeMeta(token.activityRegime);
+  const siblings = allTokens.filter(
+    (t) => t.underlyingTicker === token.underlyingTicker && t.id !== token.id,
+  );
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(token.address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+  }
+
+  return (
+    <div className="drawer-backdrop" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-header">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{token.symbol}</h2>
+              <span className={meta.pillClass}>
+                <span className="pill-dot" />
+                {meta.label}
+              </span>
+              <span className="pill pill-neutral">{token.chainName}</span>
+            </div>
+            <div style={{ fontSize: 13, color: '#6B6E6A', marginTop: 4 }}>
+              {token.name} · Tracks <strong>{token.underlyingTicker}</strong> ({token.underlyingName})
+            </div>
+          </div>
+          <button
+            type="button"
+            className="header-icon-btn"
+            onClick={onClose}
+            aria-label="Close dossier"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="diagnostic-box">
+          <strong>Investigative Readout:</strong> {token.diagnosticSummary}
+        </div>
+
+        <div className="kpi-mini-grid">
+          <div className="kpi-mini">
+            <div className="kpi-mini-label">Issued Supply</div>
+            <div className="kpi-mini-val tabular">{formatUsd(token.issuedValueUsd)}</div>
+            <div style={{ fontSize: 11.5, color: '#6B6E6A' }} className="tabular">
+              {formatNumber(token.totalSupply, 2)} tokens @ {formatUsd(token.priceUsd)}
+            </div>
+          </div>
+          <div className="kpi-mini">
+            <div className="kpi-mini-label">24h DEX Volume</div>
+            <div className="kpi-mini-val tabular">{formatUsd(token.volume24hUsd)}</div>
+            <div style={{ fontSize: 11.5, color: '#6B6E6A' }} className="tabular">
+              {formatPct(token.turnoverRatio, true)} daily turnover ·{' '}
+              {token.txns24h.buys + token.txns24h.sells} txns
+            </div>
+          </div>
+          <div className="kpi-mini">
+            <div className="kpi-mini-label">On-Chain DEX Liquidity</div>
+            <div className="kpi-mini-val tabular">{formatUsd(token.liquidityUsd)}</div>
+            <div style={{ fontSize: 11.5, color: '#6B6E6A' }} className="tabular">
+              {formatPct(token.liquidityDepthRatio, true)} of issued supply
+            </div>
+          </div>
+          <div className="kpi-mini">
+            <div className="kpi-mini-label">Est. $50k Trade Impact</div>
+            <div className="kpi-mini-val tabular">
+              {token.estSlippage50kPct !== null ? formatPct(token.estSlippage50kPct) : 'N/A (No Pool)'}
+            </div>
+            <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
+              Constant-product proxy on top pool
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 700 }}>
+            DEX Venues &amp; Liquidity Pools ({token.pools.length})
+          </h3>
+          {token.pools.length === 0 ? (
+            <div className="diagnostic-box" style={{ color: '#6B6E6A' }}>
+              No active public AMM pools found on DexScreener for this deployment.
+              {token.transferModel === 'kyc-gated' &&
+                ' Transfers are compliance-gated by the issuer.'}
+            </div>
+          ) : (
+            <div className="table-scroll" style={{ border: '1px solid #E8E8E3', borderRadius: 10 }}>
+              <table className="crate-table">
+                <thead>
+                  <tr>
+                    <th>DEX / Pair</th>
+                    <th className="num-col">Liquidity</th>
+                    <th className="num-col">24h Vol</th>
+                    <th className="num-col">Buys / Sells</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {token.pools.map((pool) => (
+                    <tr key={`${pool.dexId}-${pool.pairAddress}`} style={{ cursor: 'default' }}>
+                      <td>
+                        <strong style={{ textTransform: 'capitalize' }}>{pool.dexId}</strong>
+                        <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
+                          {token.symbol}/{pool.quoteSymbol}
+                        </div>
+                      </td>
+                      <td className="num-col">{formatUsd(pool.liquidityUsd)}</td>
+                      <td className="num-col">{formatUsd(pool.volume24hUsd)}</td>
+                      <td className="num-col">
+                        {pool.txns24h.buys} / {pool.txns24h.sells}
+                      </td>
+                      <td className="num-col">
+                        <a
+                          href={pool.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ color: '#141513', display: 'inline-flex', alignItems: 'center' }}
+                          title="View on DexScreener"
+                        >
+                          <ExternalLink size={14} />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div
+          style={{
+            border: '1px solid #E8E8E3',
+            borderRadius: 12,
+            padding: 14,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            fontSize: 13,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong>Contract &amp; Verification</strong>
+            <span className="pill pill-neutral">
+              Supply: {token.supplySource} · Market: {token.marketSource}
+            </span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="mono" style={{ fontSize: 12 }}>
+              {shortAddress(token.address)}
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn-outline" style={{ height: 30 }} onClick={handleCopy}>
+                {copied ? <Check size={13} /> : <Copy size={13} />}{' '}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+              <a
+                className="btn-outline"
+                href={token.explorerUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  height: 30,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <span>Explorer</span>
+                <ExternalLink size={13} />
+              </a>
+            </div>
+          </div>
+          <div style={{ color: '#6B6E6A', fontSize: 12 }}>
+            Issuer: <strong>{token.issuerName}</strong> · Model:{' '}
+            <strong>{transferModelLabel(token.transferModel)}</strong>
+          </div>
+          <div style={{ color: '#6B6E6A', fontSize: 12 }}>{token.notes}</div>
+        </div>
+
+        {siblings.length > 0 && (
+          <div>
+            <h3 style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 700 }}>
+              Other {token.underlyingTicker} Deployments ({siblings.length})
+            </h3>
+            <div className="inset-list">
+              {siblings.map((sib) => (
+                <button
+                  key={sib.id}
+                  type="button"
+                  className="inset-row"
+                  style={{ width: '100%', textAlign: 'left' }}
+                  onClick={() => onSelectToken(sib)}
+                >
+                  <span>
+                    <strong>{sib.symbol}</strong> · {sib.issuerName} ({sib.chainName})
+                  </span>
+                  <span className="tabular" style={{ color: '#6B6E6A', fontSize: 12 }}>
+                    Supply {formatUsd(sib.issuedValueUsd)} · Vol {formatUsd(sib.volume24hUsd)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
