@@ -1,5 +1,6 @@
+import { motion } from 'motion/react';
 import { useState } from 'react';
-import type { TokenMetrics } from '../../shared/types.ts';
+import type { ActivityRegime, TokenMetrics } from '../../shared/types.ts';
 import { formatPct, formatUsd, regimeMeta } from '../utils/format.ts';
 
 interface SupplyVolumeMatrixProps {
@@ -23,6 +24,13 @@ function logScale(value: number, min: number, max: number, outMin: number, outMa
   return outMin + t * (outMax - outMin);
 }
 
+const LEGEND_ITEMS: { regime: ActivityRegime; label: string; color: string }[] = [
+  { regime: 'active-trading', label: 'Active', color: '#16A34A' },
+  { regime: 'liquid-quiet', label: 'Quiet', color: '#1D4ED8' },
+  { regime: 'thin-depth', label: 'Thin depth', color: '#D97706' },
+  { regime: 'dormant', label: 'Dormant / Gated', color: '#DC2626' },
+];
+
 export function SupplyVolumeMatrix({
   tokens,
   onSelectToken,
@@ -33,6 +41,7 @@ export function SupplyVolumeMatrix({
     xPct: number;
     yPct: number;
   } | null>(null);
+  const [activeRegime, setActiveRegime] = useState<ActivityRegime | null>(null);
 
   const plotW = WIDTH - PAD.left - PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
@@ -146,13 +155,14 @@ export function SupplyVolumeMatrix({
             10% turnover
           </text>
 
-          {tokens.map((token) => {
+          {tokens.map((token, idx) => {
             const cx = xFor(Math.max(X_MIN, token.issuedValueUsd));
             const cy = yFor(Math.max(Y_MIN, token.volume24hUsd));
             const liqSqrt = Math.sqrt(Math.max(0, token.liquidityUsd));
             const r = Math.max(5.5, Math.min(18, 4.5 + liqSqrt / 100));
             const meta = regimeMeta(token.activityRegime);
             const isHovered = hovered?.token.id === token.id;
+            const dimmed = activeRegime !== null && token.activityRegime !== activeRegime;
 
             return (
               <g
@@ -168,23 +178,38 @@ export function SupplyVolumeMatrix({
                 onMouseLeave={() => setHovered(null)}
                 onClick={() => onSelectToken(token)}
               >
-                <circle
+                {isHovered && (
+                  <circle cx={cx} cy={cy} r={r} fill={meta.color} className="svg-beacon-ring" />
+                )}
+                <motion.circle
                   cx={cx}
                   cy={cy}
-                  r={r}
                   fill={meta.color}
-                  fillOpacity={isHovered ? 0.92 : 0.76}
                   stroke="#FFFFFF"
-                  strokeWidth={isHovered ? 2 : 1.2}
+                  initial={{ r: 0, fillOpacity: 0 }}
+                  animate={{
+                    r: isHovered ? r * 1.18 : dimmed ? r * 0.8 : r,
+                    fillOpacity: dimmed ? 0.18 : isHovered ? 0.96 : 0.78,
+                    strokeWidth: isHovered ? 2.2 : 1.2,
+                  }}
+                  transition={{
+                    type: 'spring',
+                    stiffness: 340,
+                    damping: 24,
+                    delay: hovered || activeRegime ? 0 : idx * 0.02,
+                  }}
                 />
-                {(token.issuedValueUsd >= 6_000_000 || token.volume24hUsd >= 500_000) && (
+                {(token.issuedValueUsd >= 6_000_000 ||
+                  token.volume24hUsd >= 500_000 ||
+                  isHovered) && (
                   <text
                     x={cx}
-                    y={cy - r - 4}
+                    y={cy - r - 5}
                     textAnchor="middle"
                     fontSize="10"
                     fontWeight="600"
                     fill="#141513"
+                    opacity={dimmed ? 0.25 : 1}
                   >
                     {token.symbol}
                   </text>
@@ -195,12 +220,16 @@ export function SupplyVolumeMatrix({
         </svg>
 
         {hovered && (
-          <div
+          <motion.div
             className="dark-tooltip"
-            style={{
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{
+              opacity: 1,
+              scale: 1,
               left: `${Math.min(68, Math.max(6, hovered.xPct))}%`,
               top: `${Math.max(4, hovered.yPct - 18)}%`,
             }}
+            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
           >
             <div className="dark-tooltip-head">
               {hovered.token.symbol} · {hovered.token.chainName}
@@ -221,7 +250,7 @@ export function SupplyVolumeMatrix({
               <span>Turnover</span>
               <strong className="tabular">{formatPct(hovered.token.turnoverRatio, true)}</strong>
             </div>
-          </div>
+          </motion.div>
         )}
       </div>
 
@@ -229,24 +258,43 @@ export function SupplyVolumeMatrix({
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: 14,
+          gap: 10,
           paddingTop: 8,
           borderTop: '1px solid #E8E8E3',
           fontSize: 12,
           color: '#6B6E6A',
         }}
       >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span className="pill-dot" style={{ color: '#16A34A' }} /> Active
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span className="pill-dot" style={{ color: '#1D4ED8' }} /> Quiet
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span className="pill-dot" style={{ color: '#D97706' }} /> Thin depth
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span className="pill-dot" style={{ color: '#DC2626' }} /> Dormant / Gated
+        {LEGEND_ITEMS.map((item) => {
+          const selected = activeRegime === item.regime;
+          return (
+            <button
+              key={item.regime}
+              type="button"
+              onMouseEnter={() => setActiveRegime(item.regime)}
+              onMouseLeave={() => setActiveRegime(null)}
+              onClick={() => setActiveRegime((r) => (r === item.regime ? null : item.regime))}
+              style={{
+                border: selected ? `1px solid ${item.color}` : '1px solid transparent',
+                background: selected ? '#F6F6F3' : 'transparent',
+                borderRadius: 999,
+                padding: '2px 9px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                color: selected ? '#141513' : '#6B6E6A',
+                fontWeight: selected ? 600 : 500,
+              }}
+            >
+              <span className="pill-dot" style={{ color: item.color }} />
+              {item.label}
+            </button>
+          );
+        })}
+        <span style={{ marginLeft: 'auto', fontSize: 11, color: '#9A9D98' }}>
+          Hover legend to isolate regime
         </span>
       </div>
     </>

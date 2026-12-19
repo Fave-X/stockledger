@@ -1,6 +1,6 @@
 import { animate, createDrawable } from 'animejs';
 import { Activity, ArrowUpRight, Coins, Droplets, Wallet } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, useMotionTemplate, useMotionValue, useSpring } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { OverviewSummary } from '../../shared/types.ts';
 import { formatCompactNumber, formatPct } from '../utils/format.ts';
@@ -11,7 +11,7 @@ interface SignalStripProps {
   onNavigate: (section: NavSection) => void;
 }
 
-function useAnimatedValue(target: number, duration = 750): number {
+function useAnimatedValue(target: number, duration = 850): number {
   const [display, setDisplay] = useState(0);
   const currentRef = useRef(0);
 
@@ -36,11 +36,19 @@ function useAnimatedValue(target: number, duration = 750): number {
 
 export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
   const stripRef = useRef<HTMLElement>(null);
+  const barsRef = useRef<SVGSVGElement>(null);
 
-  const animIssued = useAnimatedValue(summary.totalIssuedValueUsd, 820);
-  const animVolume = useAnimatedValue(summary.totalVolume24hUsd, 860);
-  const animLiquidity = useAnimatedValue(summary.totalLiquidityUsd, 900);
-  const animDormantPct = useAnimatedValue(summary.dormantSupplySharePct, 840);
+  // Cursor-tracking spotlight on dark hero card
+  const spotX = useMotionValue(120);
+  const spotY = useMotionValue(60);
+  const smoothX = useSpring(spotX, { stiffness: 260, damping: 28 });
+  const smoothY = useSpring(spotY, { stiffness: 260, damping: 28 });
+  const spotlightBg = useMotionTemplate`radial-gradient(220px circle at ${smoothX}px ${smoothY}px, rgba(213, 246, 84, 0.2), transparent 72%)`;
+
+  const animIssued = useAnimatedValue(summary.totalIssuedValueUsd, 900);
+  const animVolume = useAnimatedValue(summary.totalVolume24hUsd, 950);
+  const animLiquidity = useAnimatedValue(summary.totalLiquidityUsd, 1000);
+  const animDormantPct = useAnimatedValue(summary.dormantSupplySharePct, 920);
 
   const issued = formatCompactNumber(animIssued);
   const volume = formatCompactNumber(animVolume);
@@ -55,16 +63,16 @@ export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
     const lineAnim = animate(drawables, {
       draw: ['0 0', '0 1'],
       ease: 'outCubic',
-      duration: 850,
-      delay: (_el, i) => 120 + (i ?? 0) * 90,
+      duration: 950,
+      delay: (_el, i) => 120 + (i ?? 0) * 100,
     });
 
     const bars = root.querySelectorAll<SVGRectElement>('.kpi-mini-bar');
     const barAnim = animate(bars, {
       scaleY: [0, 1],
       ease: 'outBack',
-      duration: 650,
-      delay: (_el, i) => 180 + (i ?? 0) * 55,
+      duration: 700,
+      delay: (_el, i) => 180 + (i ?? 0) * 60,
     });
 
     return () => {
@@ -73,17 +81,52 @@ export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
     };
   }, [summary.totalIssuedValueUsd, summary.totalVolume24hUsd]);
 
+  function rippleBars() {
+    const svg = barsRef.current;
+    if (!svg) return;
+    const bars = svg.querySelectorAll<SVGRectElement>('.kpi-mini-bar');
+    animate(bars, {
+      scaleY: [1, 0.45, 1.08, 1],
+      ease: 'outElastic(1, .6)',
+      duration: 620,
+      delay: (_el, i) => (i ?? 0) * 40,
+    });
+  }
+
+  function pulseSpark(selector: string) {
+    const root = stripRef.current;
+    if (!root) return;
+    const line = root.querySelector<SVGPathElement>(selector);
+    if (!line) return;
+    animate(createDrawable(line), {
+      draw: ['0 1', '0.15 1', '0 1'],
+      ease: 'inOutCubic',
+      duration: 540,
+    });
+  }
+
   const cardMotion = (index: number) => ({
-    initial: { opacity: 0, y: 12 },
+    initial: { opacity: 0, y: 14 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.38, delay: index * 0.055, ease: [0.22, 1, 0.36, 1] as const },
-    whileHover: { y: -2, transition: { duration: 0.16 } },
+    transition: { duration: 0.4, delay: index * 0.06, ease: [0.22, 1, 0.36, 1] as const },
+    whileHover: { y: -3, transition: { duration: 0.16 } },
   });
 
   return (
     <section ref={stripRef} className="kpi-row" aria-label="Core supply and activity metrics">
-      {/* Card 1: Featured Dark Obsidian Card */}
-      <motion.div className="kpi-card hero-dark" {...cardMotion(0)}>
+      {/* Card 1: Featured Dark Obsidian Card with Cursor Spotlight + Live Beacon */}
+      <motion.div
+        className="kpi-card hero-dark"
+        {...cardMotion(0)}
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          spotX.set(e.clientX - rect.left);
+          spotY.set(e.clientY - rect.top);
+        }}
+        onMouseEnter={() => pulseSpark('.spark-issued')}
+      >
+        <motion.div className="hero-spotlight" style={{ background: spotlightBg }} />
+
         <div className="kpi-top">
           <div className="kpi-title-group">
             <div className="kpi-icon-badge">
@@ -112,22 +155,28 @@ export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
             <span className="kpi-sub-text">across {summary.activeChains} chains</span>
           </div>
 
-          <svg width="64" height="24" viewBox="0 0 64 24" aria-hidden="true">
+          <svg width="72" height="26" viewBox="0 0 72 26" aria-hidden="true">
             <path
-              className="kpi-spark-line"
-              d="M2 20 L14 15 L24 17 L36 10 L48 12 L62 3"
+              className="kpi-spark-line spark-issued"
+              d="M2 22 L14 17 L24 19 L36 12 L48 14 L62 5"
               fill="none"
               stroke="#D5F654"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+            <circle cx="62" cy="5" r="4" fill="#D5F654" className="svg-beacon-ring" />
+            <circle cx="62" cy="5" r="3" fill="#D5F654" />
           </svg>
         </div>
       </motion.div>
 
-      {/* Card 2: 24h DEX Volume */}
-      <motion.div className="kpi-card" {...cardMotion(1)}>
+      {/* Card 2: 24h DEX Volume with Interactive Rippling Bars */}
+      <motion.div
+        className="kpi-card"
+        {...cardMotion(1)}
+        onMouseEnter={rippleBars}
+      >
         <div className="kpi-top">
           <div className="kpi-title-group">
             <div className="kpi-icon-badge">
@@ -156,7 +205,7 @@ export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
             <span className="kpi-sub-text">daily turnover</span>
           </div>
 
-          <svg width="60" height="26" viewBox="0 0 60 26" aria-hidden="true">
+          <svg ref={barsRef} width="60" height="26" viewBox="0 0 60 26" aria-hidden="true">
             {[
               { x: 2, y: 15, h: 11, fill: '#E3E6E1' },
               { x: 12, y: 11, h: 15, fill: '#DCE2DA' },
@@ -182,7 +231,11 @@ export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
       </motion.div>
 
       {/* Card 3: DEX Liquidity */}
-      <motion.div className="kpi-card" {...cardMotion(2)}>
+      <motion.div
+        className="kpi-card"
+        {...cardMotion(2)}
+        onMouseEnter={() => pulseSpark('.spark-liq')}
+      >
         <div className="kpi-top">
           <div className="kpi-title-group">
             <div className="kpi-icon-badge">
@@ -211,22 +264,27 @@ export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
             <span className="kpi-sub-text">of issued supply</span>
           </div>
 
-          <svg width="64" height="24" viewBox="0 0 64 24" aria-hidden="true">
+          <svg width="70" height="26" viewBox="0 0 70 26" aria-hidden="true">
             <path
-              className="kpi-spark-line"
-              d="M2 16 L14 14 L26 11 L38 13 L50 7 L62 4"
+              className="kpi-spark-line spark-liq"
+              d="M2 18 L14 16 L26 13 L38 15 L50 9 L62 6"
               fill="none"
               stroke="#16A34A"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+            <circle cx="62" cy="6" r="2.8" fill="#16A34A" />
           </svg>
         </div>
       </motion.div>
 
       {/* Card 4: Idle / Low-Velocity Supply */}
-      <motion.div className="kpi-card" {...cardMotion(3)}>
+      <motion.div
+        className="kpi-card"
+        {...cardMotion(3)}
+        onMouseEnter={() => pulseSpark('.spark-dormant')}
+      >
         <div className="kpi-top">
           <div className="kpi-title-group">
             <div className="kpi-icon-badge">
@@ -255,16 +313,18 @@ export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
             <span className="kpi-sub-text">daily turnover</span>
           </div>
 
-          <svg width="64" height="24" viewBox="0 0 64 24" aria-hidden="true">
+          <svg width="70" height="26" viewBox="0 0 70 26" aria-hidden="true">
             <path
-              className="kpi-spark-line"
-              d="M2 20 L14 17 L26 18 L38 12 L50 13 L62 4"
+              className="kpi-spark-line spark-dormant"
+              d="M2 22 L14 19 L26 20 L38 14 L50 15 L62 6"
               fill="none"
               stroke="#DC2626"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+            <circle cx="62" cy="6" r="4" fill="#DC2626" className="svg-beacon-ring" />
+            <circle cx="62" cy="6" r="2.8" fill="#DC2626" />
           </svg>
         </div>
       </motion.div>

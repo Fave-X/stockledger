@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, Download, MoreHorizontal } from 'lucide-react';
-import { motion } from 'motion/react';
+import { ArrowDown, ArrowUp, ChevronRight, Download } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { ActivityRegime, TokenMetrics } from '../../shared/types.ts';
 import {
@@ -242,86 +242,112 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 ? (
-              <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: 28, color: '#6B6E6A' }}>
-                  No tokenised stock deployments match the current filters.
-                </td>
-              </tr>
-            ) : (
-              filtered.map((token) => {
-                const meta = regimeMeta(token.activityRegime);
-                const supplyBarPct = Math.max(
-                  4,
-                  Math.min(100, (token.issuedValueUsd / maxSupplyUsd) * 100),
-                );
-                const barColor =
-                  token.activityRegime === 'dormant'
-                    ? '#DC2626'
-                    : token.activityRegime === 'thin-depth'
-                      ? '#D97706'
-                      : '#141513';
+            <AnimatePresence mode="popLayout" initial={false}>
+              {filtered.length === 0 ? (
+                <motion.tr
+                  key="empty-row"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <td colSpan={7} style={{ textAlign: 'center', padding: 28, color: '#6B6E6A' }}>
+                    No tokenised stock deployments match the current filters.
+                  </td>
+                </motion.tr>
+              ) : (
+                filtered.map((token) => {
+                  const meta = regimeMeta(token.activityRegime);
+                  const supplyBarPct = Math.max(
+                    4,
+                    Math.min(100, (token.issuedValueUsd / maxSupplyUsd) * 100),
+                  );
+                  const barColor =
+                    token.activityRegime === 'dormant'
+                      ? '#DC2626'
+                      : token.activityRegime === 'thin-depth'
+                        ? '#D97706'
+                        : '#141513';
 
-                return (
-                  <tr key={token.id} onClick={() => onSelectToken(token)}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div className="ticker-thumb">{token.underlyingTicker}</div>
-                        <div>
-                          <div style={{ fontWeight: 600, color: '#141513' }}>
-                            {token.symbol}
-                          </div>
-                          <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
-                            {token.underlyingName}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 500 }}>{token.issuerName}</div>
-                      <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
-                        {token.chainName} · {transferModelLabel(token.transferModel)}
-                      </div>
-                    </td>
-                    <td className="num-col">
-                      <div className="supply-bar-cell">
-                        <div>
-                          <div style={{ fontWeight: 600 }}>{formatUsd(token.issuedValueUsd)}</div>
-                          <div style={{ fontSize: 11, color: '#9A9D98' }}>
-                            {formatNumber(token.totalSupply, 0)} sh
+                  return (
+                    <motion.tr
+                      key={token.id}
+                      layout="position"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        layout: { type: 'spring', stiffness: 360, damping: 32 },
+                        opacity: { duration: 0.16 },
+                      }}
+                      onClick={() => onSelectToken(token)}
+                    >
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div className="ticker-thumb">{token.underlyingTicker}</div>
+                          <div>
+                            <div style={{ fontWeight: 600, color: '#141513' }}>
+                              {token.symbol}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
+                              {token.underlyingName}
+                            </div>
                           </div>
                         </div>
-                        <div className="mini-bar-track" title="Relative issued supply">
-                          <motion.div
-                            className="mini-bar-fill"
-                            initial={{ width: 0 }}
-                            animate={{ width: `${supplyBarPct}%` }}
-                            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                            style={{ background: barColor }}
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 500 }}>{token.issuerName}</div>
+                        <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
+                          {token.chainName} · {transferModelLabel(token.transferModel)}
+                        </div>
+                      </td>
+                      <td className="num-col">
+                        <div className="supply-bar-cell">
+                          <div>
+                            <div style={{ fontWeight: 600 }}>
+                              {formatUsd(token.issuedValueUsd)}
+                            </div>
+                            <div style={{ fontSize: 11, color: '#9A9D98' }}>
+                              {formatNumber(token.totalSupply, 0)} sh
+                            </div>
+                          </div>
+                          <div className="mini-bar-track" title="Relative issued supply">
+                            <motion.div
+                              className="mini-bar-fill"
+                              initial={{ width: 0 }}
+                              animate={{ width: `${supplyBarPct}%` }}
+                              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                              style={{ background: barColor }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="num-col">
+                        <div style={{ fontWeight: 600 }}>{formatUsd(token.volume24hUsd)}</div>
+                        <div style={{ fontSize: 11, color: '#9A9D98' }}>
+                          {formatPct(token.turnoverRatio, true)}
+                        </div>
+                      </td>
+                      <td className="num-col">{formatUsd(token.priceUsd)}</td>
+                      <td>
+                        <span className={meta.pillClass}>
+                          <span
+                            className={`pill-dot ${
+                              token.activityRegime === 'active-trading' ? 'pill-pulse-dot' : ''
+                            }`}
                           />
-                        </div>
-                      </div>
-                    </td>
-                    <td className="num-col">
-                      <div style={{ fontWeight: 600 }}>{formatUsd(token.volume24hUsd)}</div>
-                      <div style={{ fontSize: 11, color: '#9A9D98' }}>
-                        {formatPct(token.turnoverRatio, true)}
-                      </div>
-                    </td>
-                    <td className="num-col">{formatUsd(token.priceUsd)}</td>
-                    <td>
-                      <span className={meta.pillClass}>
-                        <span className="pill-dot" />
-                        {meta.label}
-                      </span>
-                    </td>
-                    <td className="num-col" style={{ color: '#9A9D98' }}>
-                      <MoreHorizontal size={15} />
-                    </td>
-                  </tr>
-                );
-              })
-            )}
+                          {meta.label}
+                        </span>
+                      </td>
+                      <td className="num-col" style={{ color: '#9A9D98' }}>
+                        <span className="row-action-icon">
+                          <ChevronRight size={16} />
+                        </span>
+                      </td>
+                    </motion.tr>
+                  );
+                })
+              )}
+            </AnimatePresence>
           </tbody>
         </table>
       </div>

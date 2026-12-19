@@ -2,7 +2,7 @@ import { animate, createDrawable } from 'animejs';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OverviewSummary, TokenMetrics } from '../../shared/types.ts';
-import { formatUsd } from '../utils/format.ts';
+import { formatPct, formatUsd } from '../utils/format.ts';
 import { SupplyVolumeMatrix } from './SupplyVolumeMatrix.tsx';
 
 interface SupplyVolumeChartProps {
@@ -20,7 +20,7 @@ interface SeriesPoint {
 
 const W = 680;
 const H = 250;
-const PAD = { top: 14, right: 16, bottom: 28, left: 52 };
+const PAD = { top: 14, right: 20, bottom: 28, left: 52 };
 
 function buildTrajectory(
   currentSupply: number,
@@ -100,7 +100,7 @@ export function SupplyVolumeChart({
         animate(createDrawable(supplyPathEl), {
           draw: ['0 0', '0 1'],
           ease: 'outCubic',
-          duration: 900,
+          duration: 950,
         }),
       );
     }
@@ -110,7 +110,7 @@ export function SupplyVolumeChart({
         animate(volumePathEl, {
           opacity: [0, 1],
           ease: 'outCubic',
-          duration: 650,
+          duration: 680,
           delay: 180,
         }),
       );
@@ -121,7 +121,7 @@ export function SupplyVolumeChart({
         animate(areaEl, {
           opacity: [0, 1],
           ease: 'outCubic',
-          duration: 750,
+          duration: 780,
           delay: 120,
         }),
       );
@@ -161,7 +161,7 @@ export function SupplyVolumeChart({
           <div>
             <h2 className="card-title">Supply vs. trading volume</h2>
             <p className="card-sub">
-              Per-token log-log distribution · bubble size reflects DEX liquidity
+              Per-token log-log distribution · hover legend to isolate regime
             </p>
           </div>
           {toggleGroup}
@@ -195,9 +195,12 @@ export function SupplyVolumeChart({
       ? series.map((_, i) => i)
       : [0, 7, 14, 21, series.length - 1];
 
+  const lastCoord = supplyCoords[supplyCoords.length - 1];
   const activeIdx = hoverIdx ?? Math.floor(series.length * 0.72);
   const activePoint = series[activeIdx];
   const activeX = xFor(activeIdx);
+  const activeTurnover =
+    activePoint.supplyUsd > 0 ? activePoint.volumeUsd / activePoint.supplyUsd : 0;
 
   return (
     <div className="card">
@@ -234,8 +237,8 @@ export function SupplyVolumeChart({
         >
           <defs>
             <linearGradient id="limeAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#D5F654" stopOpacity="0.48" />
-              <stop offset="100%" stopColor="#D5F654" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#D5F654" stopOpacity="0.52" />
+              <stop offset="100%" stopColor="#D5F654" stopOpacity="0.03" />
             </linearGradient>
           </defs>
 
@@ -288,6 +291,7 @@ export function SupplyVolumeChart({
             strokeDasharray="4 4"
           />
           <path
+            id={`sv-supply-path-${mode}`}
             className="sv-supply-line"
             d={supplyPath}
             fill="none"
@@ -295,6 +299,20 @@ export function SupplyVolumeChart({
             strokeWidth="2.2"
           />
 
+          {/* Subtle continuously gliding pulse dot along the Supply trajectory */}
+          <circle r="3.2" fill="#D5F654" stroke="#141513" strokeWidth="1.4" opacity="0.9">
+            <animateMotion dur="7s" repeatCount="indefinite" path={supplyPath} />
+          </circle>
+
+          {/* Continuously breathing live beacon at the latest ("NOW") point */}
+          {lastCoord && (
+            <g>
+              <circle cx={lastCoord.x} cy={lastCoord.y} r="4" fill="#16A34A" className="svg-beacon-ring" />
+              <circle cx={lastCoord.x} cy={lastCoord.y} r="4" fill="#D5F654" stroke="#141513" strokeWidth="1.8" />
+            </g>
+          )}
+
+          {/* Active hover crosshair */}
           <line
             x1={activeX}
             y1={PAD.top}
@@ -304,18 +322,18 @@ export function SupplyVolumeChart({
             strokeWidth="1"
             strokeDasharray="3 3"
           />
-          <circle
-            cx={activeX}
-            cy={supplyCoords[activeIdx].y}
-            r="4.5"
+          <motion.circle
+            animate={{ cx: activeX, cy: supplyCoords[activeIdx].y }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            r="5"
             fill="#D5F654"
             stroke="#141513"
             strokeWidth="2"
           />
-          <circle
-            cx={activeX}
-            cy={volumeCoords[activeIdx].y}
-            r="4"
+          <motion.circle
+            animate={{ cx: activeX, cy: volumeCoords[activeIdx].y }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            r="4.2"
             fill="#D97706"
             stroke="#FFFFFF"
             strokeWidth="1.5"
@@ -342,7 +360,7 @@ export function SupplyVolumeChart({
             className="dark-tooltip"
             animate={{
               left: `${Math.min(66, Math.max(10, (activeX / W) * 100 - 14))}%`,
-              top: '20%',
+              top: '18%',
             }}
             transition={{ type: 'spring', stiffness: 360, damping: 32 }}
           >
@@ -358,6 +376,15 @@ export function SupplyVolumeChart({
                 <span style={{ color: '#F59E0B', marginRight: 6 }}>●</span>Volume
               </span>
               <strong className="tabular">{formatUsd(activePoint.volumeUsd)}</strong>
+            </div>
+            <div
+              className="dark-tooltip-row"
+              style={{ marginTop: 4, paddingTop: 4, borderTop: '1px solid #2A2D27' }}
+            >
+              <span style={{ color: '#9A9D98' }}>Turnover</span>
+              <strong className="tabular" style={{ color: '#D5F654' }}>
+                {formatPct(activeTurnover, true)}
+              </strong>
             </div>
           </motion.div>
         )}

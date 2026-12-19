@@ -44,9 +44,10 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
             <motion.div
               key={c.chainId}
               className="inset-row"
-              initial={{ opacity: 0, y: 8 }}
+              style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: 0.08 + idx * 0.05 }}
+              transition={{ duration: 0.32, delay: 0.08 + idx * 0.055 }}
               whileHover={{ x: 2, transition: { duration: 0.14 } }}
               onClick={() => onNavigate('chains')}
               role="button"
@@ -55,28 +56,66 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
                 if (e.key === 'Enter' || e.key === ' ') onNavigate('chains');
               }}
             >
-              <div className="inset-left">
-                <div className="avatar-circle">{c.chainName.slice(0, 2).toUpperCase()}</div>
-                <div className="inset-meta">
-                  <div className="inset-name">{c.chainName}</div>
-                  <div className="inset-sub tabular">
-                    {formatUsd(c.issuedValueUsd)} supply · {c.tokenCount} tokens
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <div className="inset-left">
+                  <div className="avatar-circle">{c.chainName.slice(0, 2).toUpperCase()}</div>
+                  <div className="inset-meta">
+                    <div className="inset-name">{c.chainName}</div>
+                    <div className="inset-sub tabular">
+                      {formatUsd(c.issuedValueUsd)} · {c.tokenCount} tokens
+                    </div>
                   </div>
                 </div>
+                <span className={badgeClass}>
+                  <span className={`pill-dot ${isVolLeader ? 'pill-pulse-dot' : ''}`} />
+                  {badgeText}
+                </span>
               </div>
-              <span className={badgeClass}>
-                <span className="pill-dot" />
-                {badgeText}
-              </span>
+
+              <div className="chain-mini-bars">
+                <div className="chain-mini-row">
+                  <span>Sup</span>
+                  <div className="chain-mini-track">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.max(2, c.supplySharePct)}%` }}
+                      transition={{ duration: 0.7, delay: 0.18 + idx * 0.05 }}
+                      style={{ height: '100%', background: '#141513', borderRadius: 999 }}
+                    />
+                  </div>
+                  <span className="tabular num-col">{formatPct(c.supplySharePct)}</span>
+                </div>
+                <div className="chain-mini-row">
+                  <span>Vol</span>
+                  <div className="chain-mini-track">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{
+                        width: `${c.volumeSharePct > 0 ? Math.max(2, c.volumeSharePct) : 0}%`,
+                      }}
+                      transition={{ duration: 0.7, delay: 0.24 + idx * 0.05 }}
+                      style={{ height: '100%', background: '#84A80D', borderRadius: 999 }}
+                    />
+                  </div>
+                  <span className="tabular num-col">{formatPct(c.volumeSharePct)}</span>
+                </div>
+              </div>
             </motion.div>
           );
         })}
 
         <motion.div
           className="inset-row"
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.32 }}
+          transition={{ duration: 0.32, delay: 0.34 }}
           whileHover={{ x: 2, transition: { duration: 0.14 } }}
           onClick={() => onNavigate('sources')}
           role="button"
@@ -86,19 +125,21 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
           }}
         >
           <div className="inset-left">
-            <div
+            <motion.div
               className="avatar-circle"
+              animate={{ scale: [1, 1.06, 1] }}
+              transition={{ duration: 2.8, repeat: Infinity, repeatDelay: 1.5 }}
               style={{ background: '#121311', color: '#D5F654', borderColor: '#121311' }}
             >
               NY
-            </div>
+            </motion.div>
             <div className="inset-meta">
               <div className="inset-name">NYSE Venue</div>
               <div className="inset-sub">Avalanche settlement ledger</div>
             </div>
           </div>
           <span className="pill pill-dormant">
-            <span className="pill-dot" />
+            <span className="pill-dot pill-pulse-dot" />
             Planned
           </span>
         </motion.div>

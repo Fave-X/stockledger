@@ -35,8 +35,8 @@ export function ActivitySignalsPanel({
     <div className="card">
       <div className="card-head" style={{ justifyContent: 'flex-start', alignItems: 'center' }}>
         <motion.div
-          animate={{ rotate: [0, 6, -4, 0] }}
-          transition={{ duration: 4.5, repeat: Infinity, repeatDelay: 3 }}
+          animate={{ rotate: [0, 8, -5, 0], scale: [1, 1.06, 1] }}
+          transition={{ duration: 3.8, repeat: Infinity, repeatDelay: 2.2 }}
           style={{
             width: 34,
             height: 34,
@@ -65,15 +65,20 @@ export function ActivitySignalsPanel({
               : formatUsd(token.issuedValueUsd);
           const rightCap =
             token.activityRegime === 'active-trading' ? 'daily turnover' : 'issued supply';
+          const meterPct =
+            token.activityRegime === 'active-trading'
+              ? Math.min(100, Math.max(12, token.turnoverRatio * 200))
+              : Math.min(100, Math.max(4, token.liquidityDepthRatio * 400));
 
           return (
             <motion.div
               key={token.id}
               className="inset-row"
-              initial={{ opacity: 0, x: 10 }}
+              style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}
+              initial={{ opacity: 0, x: 12 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.32, delay: 0.1 + idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
-              whileHover={{ x: 2, transition: { duration: 0.14 } }}
+              transition={{ duration: 0.34, delay: 0.1 + idx * 0.07, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={{ x: 3, transition: { duration: 0.14 } }}
               whileTap={{ scale: 0.99 }}
               onClick={() => onSelectToken(token)}
               role="button"
@@ -82,27 +87,53 @@ export function ActivitySignalsPanel({
                 if (e.key === 'Enter' || e.key === ' ') onSelectToken(token);
               }}
             >
-              <div className="inset-left">
-                <div className="ticker-thumb">{token.underlyingTicker}</div>
-                <div className="inset-meta">
-                  <div className="inset-name">{token.symbol}</div>
-                  <div className="inset-sub">
-                    {token.chainName} · {formatUsd(token.volume24hUsd)} vol
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div className="inset-left">
+                  <div className="ticker-thumb">{token.underlyingTicker}</div>
+                  <div className="inset-meta">
+                    <div className="inset-name">{token.symbol}</div>
+                    <div className="inset-sub">
+                      {token.chainName} · {formatUsd(token.volume24hUsd)} vol
+                    </div>
+                  </div>
+                </div>
+
+                <div className="inset-right">
+                  <span className={meta.pillClass}>
+                    <span
+                      className={`pill-dot ${
+                        token.activityRegime === 'active-trading' ||
+                        token.activityRegime === 'dormant'
+                          ? 'pill-pulse-dot'
+                          : ''
+                      }`}
+                    />
+                    {meta.label}
+                  </span>
+                  <div style={{ textAlign: 'right' }}>
+                    <div className="tabular" style={{ fontWeight: 700, fontSize: 13 }}>
+                      {rightVal}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#9A9D98' }}>{rightCap}</div>
                   </div>
                 </div>
               </div>
 
-              <div className="inset-right">
-                <span className={meta.pillClass}>
-                  <span className="pill-dot" />
-                  {meta.label}
-                </span>
-                <div style={{ textAlign: 'right' }}>
-                  <div className="tabular" style={{ fontWeight: 700, fontSize: 13 }}>
-                    {rightVal}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#9A9D98' }}>{rightCap}</div>
-                </div>
+              <div className="signal-meter">
+                <motion.div
+                  className="signal-meter-fill"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${meterPct}%` }}
+                  transition={{ duration: 0.75, delay: 0.25 + idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ background: meta.color }}
+                />
               </div>
             </motion.div>
           );

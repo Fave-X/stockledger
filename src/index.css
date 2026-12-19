@@ -230,11 +230,21 @@ select {
 }
 
 .live-dot {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #22c55e;
   flex-shrink: 0;
+}
+
+.live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: sonarPulse 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
 .live-dot.partial {
@@ -243,6 +253,10 @@ select {
 
 .live-dot.snapshot {
   background: #9a9d98;
+}
+
+.live-dot.snapshot::after {
+  animation: none;
 }
 
 .header-controls {
@@ -383,9 +397,29 @@ select {
 }
 
 .kpi-card.hero-dark {
+  position: relative;
+  overflow: hidden;
   background: var(--bg-sidebar);
   border-color: var(--bg-sidebar);
   color: #ffffff;
+}
+
+.kpi-card.hero-dark > * {
+  position: relative;
+  z-index: 2;
+}
+
+.hero-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 1 !important;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.kpi-card.hero-dark:hover .hero-spotlight {
+  opacity: 1;
 }
 
 .kpi-top {
@@ -941,11 +975,22 @@ select {
 
 .crate-table tbody tr {
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color 140ms ease, box-shadow 160ms ease;
 }
 
 .crate-table tbody tr:hover {
   background: var(--bg-hover);
+  box-shadow: inset 3px 0 0 var(--lime);
+}
+
+.crate-table tbody tr:hover .row-action-icon {
+  color: var(--text-primary);
+  transform: translateX(2px);
+}
+
+.row-action-icon {
+  transition: transform 150ms ease, color 150ms ease;
+  display: inline-flex;
 }
 
 .crate-table tbody tr:last-child td {
@@ -1155,6 +1200,275 @@ select {
   }
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* Perpetual Live Ticker Tape */
+.live-tape-bar {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-sidebar);
+  color: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #232521;
+  height: 38px;
+  display: flex;
+  align-items: center;
+}
+
+.live-tape-label {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  height: 100%;
+  background: var(--bg-sidebar);
+  border-right: 1px solid #2a2d27;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lime);
+  flex-shrink: 0;
+}
+
+.live-tape-viewport {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent
+  );
+}
+
+.live-tape-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  animation: tapeScroll 42s linear infinite;
+}
+
+.live-tape-bar:hover .live-tape-track {
+  animation-play-state: paused;
+}
+
+.tape-item {
+  border: none;
+  background: transparent;
+  color: #e6e8e3;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 16px;
+  height: 38px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  border-right: 1px solid #232521;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.tape-item:hover {
+  background: rgba(213, 246, 84, 0.1);
+  color: #ffffff;
+}
+
+.tape-symbol {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.tape-chain {
+  font-size: 10.5px;
+  color: #8e928e;
+}
+
+.tape-price {
+  color: #d6d9d2;
+}
+
+.tape-turnover {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.tape-turnover.hot {
+  background: rgba(213, 246, 84, 0.16);
+  color: var(--lime);
+}
+
+.tape-turnover.quiet {
+  background: rgba(255, 255, 255, 0.08);
+  color: #b7bab5;
+}
+
+.tape-turnover.cold {
+  background: rgba(220, 38, 38, 0.18);
+  color: #fca5a5;
+}
+
+/* Sonar Beacon Pulse */
+@keyframes sonarPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes tapeScroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes svgBeacon {
+  0% {
+    r: 4;
+    opacity: 0.75;
+  }
+  100% {
+    r: 12;
+    opacity: 0;
+  }
+}
+
+.svg-beacon-ring {
+  animation: svgBeacon 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Shimmer Loading Skeleton */
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+  background: #e9e9e3;
+  border-radius: 8px;
+}
+
+.skeleton-block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.65),
+    transparent
+  );
+  animation: shimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Pill pulsing dot */
+.pill-pulse-dot {
+  position: relative;
+}
+
+.pill-pulse-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  animation: sonarPulse 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Slippage Gauge & Micro Bars */
+.signal-meter {
+  margin-top: 6px;
+  height: 3px;
+  width: 100%;
+  background: #e5e5df;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.signal-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.chain-mini-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 5px;
+  width: 100%;
+}
+
+.chain-mini-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.chain-mini-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #e5e5df;
+  overflow: hidden;
+}
+
+.slippage-gauge {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.slippage-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #dcfce7 0%, #fef3c7 50%, #fee2e2 100%);
+  overflow: hidden;
+  position: relative;
+}
+
+.slippage-bar {
+  height: 100%;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-tape-track,
+  .live-dot::after,
+  .pill-pulse-dot::after,
+  .svg-beacon-ring,
+  .skeleton-block::after {
+    animation: none !important;
   }
 }
 

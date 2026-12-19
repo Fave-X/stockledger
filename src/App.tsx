@@ -6,9 +6,11 @@ import { ActivitySignalsPanel } from './components/ActivitySignalsPanel.tsx';
 import { ChainFeedPanel } from './components/ChainFeedPanel.tsx';
 import { DistributionPanel } from './components/DistributionPanel.tsx';
 import { LedgerTable } from './components/LedgerTable.tsx';
+import { LiveTapeRibbon } from './components/LiveTapeRibbon.tsx';
 import { MethodologyView } from './components/MethodologyView.tsx';
 import { Sidebar, type NavSection } from './components/Sidebar.tsx';
 import { SignalStrip } from './components/SignalStrip.tsx';
+import { SkeletonDashboard } from './components/SkeletonDashboard.tsx';
 import { SupplyVolumeChart } from './components/SupplyVolumeChart.tsx';
 import { TokenDossierDrawer } from './components/TokenDossierDrawer.tsx';
 import { TopBar } from './components/TopBar.tsx';
@@ -72,11 +74,14 @@ export function App() {
             </div>
           )}
 
-          {!overview && loading ? (
-            <div className="card" style={{ padding: 40, textAlign: 'center', color: '#6B6E6A' }}>
-              Querying EVM &amp; Solana RPCs and DexScreener liquidity pools...
-            </div>
-          ) : null}
+          {!overview && loading ? <SkeletonDashboard /> : null}
+
+          {overview && (
+            <LiveTapeRibbon
+              tokens={overview.tokens}
+              onSelectToken={setSelectedToken}
+            />
+          )}
 
           <AnimatePresence mode="wait">
             {overview && activeSection === 'overview' && (

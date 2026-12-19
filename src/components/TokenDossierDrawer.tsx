@@ -31,6 +31,17 @@ export function TokenDossierDrawer({
     (t) => t.underlyingTicker === token.underlyingTicker && t.id !== token.id,
   );
 
+  const maxPoolLiq = Math.max(1, ...token.pools.map((p) => p.liquidityUsd));
+  const slippageVal = token.estSlippage50kPct;
+  const slippageFillPct =
+    slippageVal === null ? 100 : Math.min(100, Math.max(6, (slippageVal / 25) * 100));
+  const slippageColor =
+    slippageVal === null || slippageVal >= 10
+      ? '#DC2626'
+      : slippageVal >= 3
+        ? '#D97706'
+        : '#16A34A';
+
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(token.address);
@@ -65,7 +76,7 @@ export function TokenDossierDrawer({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{token.symbol}</h2>
               <span className={meta.pillClass}>
-                <span className="pill-dot" />
+                <span className="pill-dot pill-pulse-dot" />
                 {meta.label}
               </span>
               <span className="pill pill-neutral">{token.chainName}</span>
@@ -107,10 +118,7 @@ export function TokenDossierDrawer({
             },
             {
               label: 'Est. $50k Trade Impact',
-              val:
-                token.estSlippage50kPct !== null
-                  ? formatPct(token.estSlippage50kPct)
-                  : 'N/A (No Pool)',
+              val: slippageVal !== null ? formatPct(slippageVal) : 'N/A (No Pool)',
               sub: 'Constant-product proxy on top pool',
             },
           ].map((k, idx) => (
@@ -128,6 +136,31 @@ export function TokenDossierDrawer({
               </div>
             </motion.div>
           ))}
+        </div>
+
+        <div className="slippage-gauge">
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+            <strong>$50K Exit Liquidity Stress Gauge</strong>
+            <span className="tabular" style={{ color: slippageColor, fontWeight: 700 }}>
+              {slippageVal !== null
+                ? `${formatPct(slippageVal)} est. slippage`
+                : 'No public AMM exit'}
+            </span>
+          </div>
+          <div className="slippage-track">
+            <motion.div
+              className="slippage-bar"
+              initial={{ width: 0 }}
+              animate={{ width: `${slippageFillPct}%` }}
+              transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+              style={{ background: slippageColor }}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#9A9D98' }}>
+            <span>Deep (&lt;2%)</span>
+            <span>Moderate (3–9%)</span>
+            <span>Thin / Illiquid (10%+)</span>
+          </div>
         </div>
 
         <div>
@@ -153,32 +186,47 @@ export function TokenDossierDrawer({
                   </tr>
                 </thead>
                 <tbody>
-                  {token.pools.map((pool) => (
-                    <tr key={`${pool.dexId}-${pool.pairAddress}`} style={{ cursor: 'default' }}>
-                      <td>
-                        <strong style={{ textTransform: 'capitalize' }}>{pool.dexId}</strong>
-                        <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
-                          {token.symbol}/{pool.quoteSymbol}
-                        </div>
-                      </td>
-                      <td className="num-col">{formatUsd(pool.liquidityUsd)}</td>
-                      <td className="num-col">{formatUsd(pool.volume24hUsd)}</td>
-                      <td className="num-col">
-                        {pool.txns24h.buys} / {pool.txns24h.sells}
-                      </td>
-                      <td className="num-col">
-                        <a
-                          href={pool.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ color: '#141513', display: 'inline-flex', alignItems: 'center' }}
-                          title="View on DexScreener"
-                        >
-                          <ExternalLink size={14} />
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
+                  {token.pools.map((pool) => {
+                    const sharePct = Math.max(4, (pool.liquidityUsd / maxPoolLiq) * 100);
+                    return (
+                      <tr key={`${pool.dexId}-${pool.pairAddress}`} style={{ cursor: 'default' }}>
+                        <td>
+                          <strong style={{ textTransform: 'capitalize' }}>{pool.dexId}</strong>
+                          <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
+                            {token.symbol}/{pool.quoteSymbol}
+                          </div>
+                        </td>
+                        <td className="num-col">
+                          <div className="supply-bar-cell">
+                            <span>{formatUsd(pool.liquidityUsd)}</span>
+                            <div className="mini-bar-track" style={{ width: 34 }}>
+                              <motion.div
+                                className="mini-bar-fill"
+                                initial={{ width: 0 }}
+                                animate={{ width: `${sharePct}%` }}
+                                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="num-col">{formatUsd(pool.volume24hUsd)}</td>
+                        <td className="num-col">
+                          {pool.txns24h.buys} / {pool.txns24h.sells}
+                        </td>
+                        <td className="num-col">
+                          <a
+                            href={pool.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: '#141513', display: 'inline-flex', alignItems: 'center' }}
+                            title="View on DexScreener"
+                          >
+                            <ExternalLink size={14} />
+                          </a>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
