@@ -1,4 +1,4 @@
-import { Bell, Calendar, RefreshCw, Search } from 'lucide-react';
+import { Bell, Calendar, RefreshCw, Search, Sparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { OverviewSummary } from '../../shared/types.ts';
 import { formatRelativeTime } from '../utils/format.ts';
@@ -13,6 +13,8 @@ interface TopBarProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onRefresh: () => void;
+  motionEnabled: boolean;
+  onToggleMotion: () => void;
 }
 
 const SECTION_TITLES: Record<NavSection, string> = {
@@ -32,6 +34,8 @@ export function TopBar({
   searchQuery,
   onSearchChange,
   onRefresh,
+  motionEnabled,
+  onToggleMotion,
 }: TopBarProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -51,18 +55,18 @@ export function TopBar({
   }, []);
 
   let dotClass = 'live-dot snapshot';
-  let statusText = 'Snapshot baseline · awaiting sync';
+  let statusText = 'Syncing tokenised stock universe...';
   if (summary) {
     const synced = lastUpdated ? `synced ${formatRelativeTime(lastUpdated)}` : 'ready';
     if (summary.liveCount === summary.totalDeployments) {
       dotClass = 'live-dot';
-      statusText = `${summary.activeChains} chains · ${summary.totalDeployments} tokens · ${synced}`;
+      statusText = `${summary.uniqueUnderlyings} stocks · ${summary.totalDeployments} deployments · ${summary.activeChains} chains · ${synced}`;
     } else if (summary.liveCount > 0 || summary.partialCount > 0) {
       dotClass = 'live-dot partial';
-      statusText = `${summary.liveCount + summary.partialCount}/${summary.totalDeployments} live RPC/DEX · ${synced}`;
+      statusText = `${summary.uniqueUnderlyings} stocks · ${summary.liveCount + summary.partialCount}/${summary.totalDeployments} live RPC/DEX · ${synced}`;
     } else {
       dotClass = 'live-dot';
-      statusText = `${summary.activeChains} chains · snapshot baseline · ${synced}`;
+      statusText = `${summary.uniqueUnderlyings} stocks · ${summary.totalDeployments} deployments · snapshot baseline · ${synced}`;
     }
   }
 
@@ -82,7 +86,7 @@ export function TopBar({
           <input
             ref={searchInputRef}
             type="search"
-            placeholder="Search ticker, stock, address..."
+            placeholder="Search Microsoft, MSFT, NVDA..."
             value={searchQuery}
             onChange={(e) => {
               onSearchChange(e.target.value);
@@ -93,6 +97,16 @@ export function TopBar({
           />
           <span className="kbd-cap">/</span>
         </label>
+
+        <button
+          type="button"
+          className={`motion-toggle-btn ${motionEnabled ? 'on' : ''}`}
+          onClick={onToggleMotion}
+          title="Toggle dashboard animations"
+        >
+          <Sparkles size={13} color={motionEnabled ? '#D5F654' : undefined} />
+          <span>Motion: {motionEnabled ? 'On' : 'Off'}</span>
+        </button>
 
         <button
           type="button"

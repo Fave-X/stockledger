@@ -3,6 +3,7 @@ import type {
   AdapterHealthItem,
   AdapterHealthResponse,
   ChainBreakdown,
+  ChainId,
   DataSourceStatus,
   IssuerBreakdown,
   OverviewResponse,
@@ -10,9 +11,18 @@ import type {
   TokenRegistryEntry,
   UnderlyingGroup,
 } from '../../shared/types.js';
-import { checkDexScreenerHealth, fetchDexScreenerPairs } from '../adapters/dexScreener.js';
-import { checkEvmRpcHealth, EVM_RPC_URLS, fetchEvmTotalSupply } from '../adapters/evmRpc.js';
-import { checkSolanaRpcHealth, fetchSolanaTokenSupply, SOLANA_RPC_URL } from '../adapters/solanaRpc.js';
+import { checkDexScreenerHealth, fetchDexScreenerBatch } from '../adapters/dexScreener.js';
+import { checkEvmRpcHealth, EVM_RPC_URLS, fetchEvmSuppliesBatch } from '../adapters/evmRpc.js';
+import {
+  checkSolanaRpcHealth,
+  fetchSolanaSuppliesBatch,
+  SOLANA_RPC_URL,
+} from '../adapters/solanaRpc.js';
+import {
+  checkXstocksCatalogHealth,
+  fetchXstocksCatalog,
+  XSTOCKS_CATALOG_URL,
+} from '../adapters/xstocksCatalog.js';
 import { FALLBACK_SNAPSHOT } from '../data/fallbackSnapshot.js';
 import { classifyActivityRegime } from './metrics.js';
 
@@ -26,60 +36,27 @@ interface CachedOverview {
 let cache: CachedOverview | null = null;
 let inFlightRefresh: Promise<OverviewResponse> | null = null;
 
-async function enrichToken(entry: TokenRegistryEntry): Promise<TokenMetrics> {
-  const snap = FALLBACK_SNAPSHOT[entry.id];
-
-  const [liveSupply, liveMarket] = await Promise.all([
-    entry.chainId === 'solana'
-      ? fetchSolanaTokenSupply(entry.address)
-      : fetchEvmTotalSupply(entry.chainId, entry.address, entry.decimals),
-    fetchDexScreenerPairs(entry.dexScreenerChain, entry.address),
-  ]);
-
-  const supplySource: 'rpc' | 'snapshot' = liveSupply !== null ? 'rpc' : 'snapshot';
-  const marketSource: 'dexscreener' | 'snapshot' = liveMarket !== null ? 'dexscreener' : 'snapshot';
-
-  const totalSupply = liveSupply ?? snap?.totalSupply ?? 0;
-  const priceUsd =
-    liveMarket && liveMarket.priceUsd > 0 ? liveMarket.priceUsd : snap?.priceUsd ?? 0;
-  const volume24hUsd = liveMarket ? liveMarket.volume24hUsd : snap?.volume24hUsd ?? 0;
-  const liquidityUsd = liveMarket ? liveMarket.liquidityUsd : snap?.liquidityUsd ?? 0;
-  const txns24h = liveMarket ? liveMarket.txns24h : snap?.txns24h ?? { buys: 0, sells: 0 };
-  const pools = liveMarket ? liveMarket.pools : snap?.pools ?? [];
-
-  let dataSource: DataSourceStatus = 'snapshot';
-  if (supplySource === 'rpc' && marketSource === 'dexscreener') {
-    dataSource = 'live';
-  } else if (supplySource === 'rpc' || marketSource === 'dexscreener') {
-    dataSource = 'partial';
+async function buildUnifiedRegistry(): Promise<TokenRegistryEntry[]> {
+  const byKey = new Map<string, TokenRegistryEntry>();
+  for (const entry of TOKEN_REGISTRY) {
+    byKey.set(`${entry.chainId}:${entry.address.toLowerCase()}`, entry);
   }
 
-  const issuedValueUsd = totalSupply * priceUsd;
-  const classified = classifyActivityRegime({
-    symbol: entry.symbol,
-    chainName: entry.chainName,
-    issuedValueUsd,
-    volume24hUsd,
-    liquidityUsd,
-    pools,
-    transferModel: entry.transferModel,
-  });
+  const liveXstocks = await fetchXstocksCatalog();
+  for (const entry of liveXstocks) {
+    const key = `${entry.chainId}:${entry.address.toLowerCase()}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      // Enrich curated seed with official logo if missing
+      if (!existing.logo && entry.logo) {
+        byKey.set(key, { ...existing, logo: entry.logo });
+      }
+    } else {
+      byKey.set(key, entry);
+    }
+  }
 
-  return {
-    ...entry,
-    totalSupply,
-    priceUsd,
-    issuedValueUsd,
-    volume24hUsd,
-    liquidityUsd,
-    txns24h,
-    ...classified,
-    pools,
-    dataSource,
-    supplySource,
-    marketSource,
-    lastUpdated: new Date().toISOString(),
-  };
+  return Array.from(byKey.values());
 }
 
 function buildOverview(tokens: TokenMetrics[], cacheHit: boolean): OverviewResponse {
@@ -94,7 +71,6 @@ function buildOverview(tokens: TokenMetrics[], cacheHit: boolean): OverviewRespo
   const uniqueUnderlyings = new Set(tokens.map((t) => t.underlyingTicker)).size;
   const activeChains = new Set(tokens.map((t) => t.chainId)).size;
 
-  // Chain breakdown
   const chainMap = new Map<string, ChainBreakdown>();
   for (const t of tokens) {
     const existing = chainMap.get(t.chainId);
@@ -126,7 +102,6 @@ function buildOverview(tokens: TokenMetrics[], cacheHit: boolean): OverviewRespo
     }))
     .sort((a, b) => b.issuedValueUsd - a.issuedValueUsd);
 
-  // Issuer breakdown
   const issuerMap = new Map<string, IssuerBreakdown>();
   for (const t of tokens) {
     const existing = issuerMap.get(t.issuerId);
@@ -159,7 +134,6 @@ function buildOverview(tokens: TokenMetrics[], cacheHit: boolean): OverviewRespo
     }))
     .sort((a, b) => b.issuedValueUsd - a.issuedValueUsd);
 
-  // Underlying comparison groups
   const underlyingMap = new Map<string, UnderlyingGroup>();
   for (const t of tokens) {
     const existing = underlyingMap.get(t.underlyingTicker);
@@ -234,13 +208,118 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
   }
 
   inFlightRefresh = (async () => {
-    const settled = await Promise.allSettled(TOKEN_REGISTRY.map(enrichToken));
+    const registry = await buildUnifiedRegistry();
+    const curatedIds = new Set(TOKEN_REGISTRY.map((t) => t.id));
+
+    // Group entries by chain for fast batched RPC & DexScreener queries
+    const solanaEntries = registry.filter((t) => t.chainId === 'solana');
+    const evmChainIds = Array.from(
+      new Set(registry.filter((t) => t.chainId !== 'solana').map((t) => t.chainId)),
+    ) as ChainId[];
+    const dexChains = Array.from(new Set(registry.map((t) => t.dexScreenerChain)));
+
+    const [solanaSupplies, evmSupplyMaps, dexMaps] = await Promise.all([
+      fetchSolanaSuppliesBatch(solanaEntries.map((t) => t.address)),
+      Promise.all(
+        evmChainIds.map(async (chainId) => ({
+          chainId,
+          map: await fetchEvmSuppliesBatch(
+            chainId,
+            registry
+              .filter((t) => t.chainId === chainId)
+              .map((t) => ({ address: t.address, decimals: t.decimals })),
+          ),
+        })),
+      ),
+      Promise.all(
+        dexChains.map(async (dexChain) => ({
+          dexChain,
+          map: await fetchDexScreenerBatch(
+            dexChain,
+            registry
+              .filter((t) => t.dexScreenerChain === dexChain)
+              .map((t) => t.address),
+          ),
+        })),
+      ),
+    ]);
+
+    const evmByChain = new Map(evmSupplyMaps.map((x) => [x.chainId, x.map]));
+    const dexByChain = new Map(dexMaps.map((x) => [x.dexChain, x.map]));
+    const nowIso = new Date().toISOString();
+
     const tokens: TokenMetrics[] = [];
-    for (let i = 0; i < settled.length; i += 1) {
-      const result = settled[i];
-      if (result.status === 'fulfilled') {
-        tokens.push(result.value);
+
+    for (const entry of registry) {
+      const snap = FALLBACK_SNAPSHOT[entry.id];
+      const liveSupply =
+        entry.chainId === 'solana'
+          ? solanaSupplies.get(entry.address) ?? null
+          : evmByChain.get(entry.chainId)?.get(entry.address.toLowerCase()) ?? null;
+
+      const liveMarket =
+        dexByChain.get(entry.dexScreenerChain)?.get(entry.address.toLowerCase()) ?? null;
+
+      const supplySource: 'rpc' | 'snapshot' = liveSupply !== null ? 'rpc' : 'snapshot';
+      const marketSource: 'dexscreener' | 'snapshot' =
+        liveMarket !== null ? 'dexscreener' : 'snapshot';
+
+      const priceUsd =
+        liveMarket && liveMarket.priceUsd > 0 ? liveMarket.priceUsd : snap?.priceUsd ?? 0;
+
+      let totalSupply = liveSupply ?? snap?.totalSupply ?? 0;
+      if (totalSupply === 0 && liveMarket?.impliedMarketCapUsd && priceUsd > 0) {
+        totalSupply = liveMarket.impliedMarketCapUsd / priceUsd;
       }
+
+      const volume24hUsd = liveMarket ? liveMarket.volume24hUsd : snap?.volume24hUsd ?? 0;
+      const liquidityUsd = liveMarket ? liveMarket.liquidityUsd : snap?.liquidityUsd ?? 0;
+      const txns24h = liveMarket ? liveMarket.txns24h : snap?.txns24h ?? { buys: 0, sells: 0 };
+      const pools = liveMarket ? liveMarket.pools : snap?.pools ?? [];
+
+      // Keep all curated seed tokens + every live catalog token that has real supply or DEX activity
+      const isCurated = curatedIds.has(entry.id);
+      if (!isCurated && totalSupply <= 0 && liquidityUsd <= 0 && volume24hUsd <= 0) {
+        continue;
+      }
+      // Skip dynamic catalog tokens that have no price and no DEX activity to avoid $0 noise rows
+      if (!isCurated && priceUsd <= 0 && liquidityUsd <= 0 && volume24hUsd <= 0) {
+        continue;
+      }
+
+      let dataSource: DataSourceStatus = 'snapshot';
+      if (supplySource === 'rpc' && marketSource === 'dexscreener') {
+        dataSource = 'live';
+      } else if (supplySource === 'rpc' || marketSource === 'dexscreener') {
+        dataSource = 'partial';
+      }
+
+      const issuedValueUsd = totalSupply * priceUsd;
+      const classified = classifyActivityRegime({
+        symbol: entry.symbol,
+        chainName: entry.chainName,
+        issuedValueUsd,
+        volume24hUsd,
+        liquidityUsd,
+        pools,
+        transferModel: entry.transferModel,
+      });
+
+      tokens.push({
+        ...entry,
+        totalSupply,
+        priceUsd,
+        issuedValueUsd,
+        volume24hUsd,
+        liquidityUsd,
+        txns24h,
+        ...classified,
+        pools,
+        dataSource,
+        supplySource,
+        marketSource,
+        lastUpdated: nowIso,
+      });
     }
 
     const overview = buildOverview(tokens, false);
@@ -259,7 +338,8 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
 }
 
 export async function getAdapterHealth(): Promise<AdapterHealthResponse> {
-  const [dex, solana, eth, arb, base, gnosis] = await Promise.all([
+  const [xstocks, dex, solana, eth, arb, base, gnosis] = await Promise.all([
+    checkXstocksCatalogHealth(),
     checkDexScreenerHealth(),
     checkSolanaRpcHealth(),
     checkEvmRpcHealth('ethereum'),
@@ -270,10 +350,19 @@ export async function getAdapterHealth(): Promise<AdapterHealthResponse> {
 
   const adapters: AdapterHealthItem[] = [
     {
+      id: 'xstocks-catalog',
+      name: 'xStocks Public Catalog',
+      kind: 'catalog-api',
+      endpoint: XSTOCKS_CATALOG_URL,
+      status: xstocks.ok ? 'ok' : 'unavailable',
+      latencyMs: xstocks.latencyMs,
+      detail: xstocks.detail,
+    },
+    {
       id: 'dexscreener',
-      name: 'DexScreener Pairs API',
+      name: 'DexScreener Batch API',
       kind: 'dex-api',
-      endpoint: 'https://api.dexscreener.com/token-pairs/v1',
+      endpoint: 'https://api.dexscreener.com/tokens/v1',
       status: dex.ok ? 'ok' : 'unavailable',
       latencyMs: dex.latencyMs,
       detail: dex.detail,

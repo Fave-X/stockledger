@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import type { TokenMetrics } from '../../shared/types.ts';
 import { formatPct, formatUsd, regimeMeta } from '../utils/format.ts';
 import type { NavSection } from './Sidebar.tsx';
+import { TokenThumb } from './TokenThumb.tsx';
 
 interface ActivitySignalsPanelProps {
   tokens: TokenMetrics[];
@@ -96,7 +97,7 @@ export function ActivitySignalsPanel({
                 }}
               >
                 <div className="inset-left">
-                  <div className="ticker-thumb">{token.underlyingTicker}</div>
+                  <TokenThumb logo={token.logo} ticker={token.underlyingTicker} />
                   <div className="inset-meta">
                     <div className="inset-name">{token.symbol}</div>
                     <div className="inset-sub">

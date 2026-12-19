@@ -7,8 +7,10 @@ interface LiveTapeRibbonProps {
 }
 
 export function LiveTapeRibbon({ tokens, onSelectToken }: LiveTapeRibbonProps) {
-  // Prioritize actively traded & largest deployments so the ribbon feels informative
-  const ordered = [...tokens].sort((a, b) => b.volume24hUsd - a.volume24hUsd);
+  // Show the top 25 most actively traded deployments so the marquee stays crisp and fast
+  const ordered = [...tokens]
+    .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
+    .slice(0, 25);
   const items = [...ordered, ...ordered];
 
   return (
@@ -35,7 +37,7 @@ export function LiveTapeRibbon({ tokens, onSelectToken }: LiveTapeRibbonProps) {
                 type="button"
                 className="tape-item"
                 onClick={() => onSelectToken(token)}
-                title={`Inspect ${token.symbol} on ${token.chainName}`}
+                title={`Inspect ${token.symbol} (${token.underlyingName}) on ${token.chainName}`}
               >
                 <span
                   style={{

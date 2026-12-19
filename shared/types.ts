@@ -48,6 +48,7 @@ export interface TokenRegistryEntry {
   decimals: number;
   transferModel: TransferModel;
   explorerUrl: string;
+  logo?: string;
   notes: string;
 }
 
@@ -136,7 +137,7 @@ export interface OverviewResponse {
 export interface AdapterHealthItem {
   id: string;
   name: string;
-  kind: 'evm-rpc' | 'solana-rpc' | 'dex-api';
+  kind: 'evm-rpc' | 'solana-rpc' | 'dex-api' | 'catalog-api';
   endpoint: string;
   status: 'ok' | 'degraded' | 'unavailable';
   latencyMs: number | null;

@@ -9,6 +9,7 @@ import {
   regimeMeta,
   transferModelLabel,
 } from '../utils/format.ts';
+import { TokenThumb } from './TokenThumb.tsx';
 
 interface LedgerTableProps {
   tokens: TokenMetrics[];
@@ -28,6 +29,7 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
   const [chainFilter, setChainFilter] = useState('all');
   const [sortKey, setSortKey] = useState<SortKey>('issuedValueUsd');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [pageSize, setPageSize] = useState<number>(25);
 
   const chains = useMemo(
     () => Array.from(new Map(tokens.map((t) => [t.chainId, t.chainName])).entries()),
@@ -71,6 +73,11 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
         return (a[sortKey] - b[sortKey]) * mul;
       });
   }, [tokens, searchQuery, regimeTab, chainFilter, sortKey, sortDir]);
+
+  const visibleRows = useMemo(
+    () => (pageSize === 0 ? filtered : filtered.slice(0, pageSize)),
+    [filtered, pageSize],
+  );
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) {
@@ -255,7 +262,7 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
                   </td>
                 </motion.tr>
               ) : (
-                filtered.map((token) => {
+                visibleRows.map((token) => {
                   const meta = regimeMeta(token.activityRegime);
                   const supplyBarPct = Math.max(
                     4,
@@ -283,7 +290,7 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
                     >
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <div className="ticker-thumb">{token.underlyingTicker}</div>
+                          <TokenThumb logo={token.logo} ticker={token.underlyingTicker} />
                           <div>
                             <div style={{ fontWeight: 600, color: '#141513' }}>
                               {token.symbol}
@@ -350,6 +357,28 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
             </AnimatePresence>
           </tbody>
         </table>
+      </div>
+
+      <div className="pagination-bar">
+        <span className="tabular">
+          Showing <strong>{visibleRows.length}</strong> of <strong>{filtered.length}</strong>{' '}
+          matching deployments
+          {filtered.length !== tokens.length ? ` (${tokens.length} total)` : ''}
+        </span>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {([25, 50, 0] as const).map((sz) => (
+            <button
+              key={sz}
+              type="button"
+              className={`filter-tab ${pageSize === sz ? 'active' : ''}`}
+              style={{ height: 28, fontSize: 12 }}
+              onClick={() => setPageSize(sz)}
+            >
+              <span>{sz === 0 ? 'All' : sz}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );

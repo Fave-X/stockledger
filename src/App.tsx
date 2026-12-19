@@ -23,6 +23,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [motionEnabled, setMotionEnabled] = useState(true);
 
   const loadData = useCallback(async (force = false) => {
     setLoading(true);
@@ -42,8 +43,8 @@ export function App() {
   }, [loadData]);
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="crate-shell">
+    <MotionConfig reducedMotion={motionEnabled ? 'never' : 'always'}>
+      <div className="crate-shell" data-motion={motionEnabled ? 'on' : 'off'}>
         <Sidebar
           activeSection={activeSection}
           onSelectSection={setActiveSection}
@@ -63,6 +64,8 @@ export function App() {
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             onRefresh={() => void loadData(true)}
+            motionEnabled={motionEnabled}
+            onToggleMotion={() => setMotionEnabled((v) => !v)}
           />
 
           {error && (

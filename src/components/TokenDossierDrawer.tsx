@@ -10,6 +10,7 @@ import {
   shortAddress,
   transferModelLabel,
 } from '../utils/format.ts';
+import { TokenThumb } from './TokenThumb.tsx';
 
 interface TokenDossierDrawerProps {
   token: TokenMetrics;
@@ -72,17 +73,20 @@ export function TokenDossierDrawer({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="drawer-header">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{token.symbol}</h2>
-              <span className={meta.pillClass}>
-                <span className="pill-dot pill-pulse-dot" />
-                {meta.label}
-              </span>
-              <span className="pill pill-neutral">{token.chainName}</span>
-            </div>
-            <div style={{ fontSize: 13, color: '#6B6E6A', marginTop: 4 }}>
-              {token.name} · Tracks <strong>{token.underlyingTicker}</strong> ({token.underlyingName})
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <TokenThumb logo={token.logo} ticker={token.underlyingTicker} size={42} />
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{token.symbol}</h2>
+                <span className={meta.pillClass}>
+                  <span className="pill-dot pill-pulse-dot" />
+                  {meta.label}
+                </span>
+                <span className="pill pill-neutral">{token.chainName}</span>
+              </div>
+              <div style={{ fontSize: 13, color: '#6B6E6A', marginTop: 4 }}>
+                {token.name} · Tracks <strong>{token.underlyingTicker}</strong> ({token.underlyingName})
+              </div>
             </div>
           </div>
           <button

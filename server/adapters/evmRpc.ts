@@ -10,7 +10,7 @@ export const EVM_RPC_URLS: Partial<Record<ChainId, string>> = {
 
 const TOTAL_SUPPLY_SELECTOR = '0x18160ddd';
 const DECIMALS_SELECTOR = '0x313ce567';
-const RPC_TIMEOUT_MS = 6000;
+const RPC_TIMEOUT_MS = 5000;
 
 async function jsonRpcCall(
   rpcUrl: string,
@@ -47,13 +47,17 @@ async function jsonRpcCall(
 }
 
 function hexToFloat(hex: string, decimals: number): number {
-  const raw = BigInt(hex);
-  if (raw === 0n) return 0;
-  const divisor = 10n ** BigInt(decimals);
-  const whole = raw / divisor;
-  const remainder = raw % divisor;
-  const fracStr = remainder.toString().padStart(decimals, '0').slice(0, 6);
-  return Number(`${whole.toString()}.${fracStr}`);
+  try {
+    const raw = BigInt(hex);
+    if (raw === 0n) return 0;
+    const divisor = 10n ** BigInt(decimals);
+    const whole = raw / divisor;
+    const remainder = raw % divisor;
+    const fracStr = remainder.toString().padStart(decimals, '0').slice(0, 6);
+    return Number(`${whole.toString()}.${fracStr}`);
+  } catch {
+    return NaN;
+  }
 }
 
 export async function fetchEvmTotalSupply(
@@ -81,6 +85,75 @@ export async function fetchEvmTotalSupply(
 
   const supply = hexToFloat(supplyHex, decimals);
   return Number.isFinite(supply) ? supply : null;
+}
+
+export async function fetchEvmSuppliesBatch(
+  chainId: ChainId,
+  tokens: Array<{ address: string; decimals: number }>,
+): Promise<Map<string, number>> {
+  const results = new Map<string, number>();
+  const rpcUrl = EVM_RPC_URLS[chainId];
+  if (!rpcUrl || tokens.length === 0) return results;
+
+  const batchPayload = tokens.map((t, idx) => ({
+    jsonrpc: '2.0',
+    id: idx + 1,
+    method: 'eth_call',
+    params: [{ to: t.address, data: TOTAL_SUPPLY_SELECTOR }, 'latest'],
+  }));
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RPC_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(batchPayload),
+      signal: controller.signal,
+    });
+    if (res.ok) {
+      const json = (await res.json()) as Array<{
+        id?: number;
+        result?: string;
+        error?: unknown;
+      }>;
+      if (Array.isArray(json)) {
+        for (const item of json) {
+          if (
+            typeof item.id !== 'number' ||
+            item.error ||
+            typeof item.result !== 'string' ||
+            item.result === '0x'
+          ) {
+            continue;
+          }
+          const tok = tokens[item.id - 1];
+          if (!tok) continue;
+          const supply = hexToFloat(item.result, tok.decimals);
+          if (Number.isFinite(supply)) {
+            results.set(tok.address.toLowerCase(), supply);
+          }
+        }
+        if (results.size > 0) return results;
+      }
+    }
+  } catch {
+    // Fall through to individual requests below
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const settled = await Promise.all(
+    tokens.map(async (t) => ({
+      address: t.address.toLowerCase(),
+      supply: await fetchEvmTotalSupply(chainId, t.address, t.decimals),
+    })),
+  );
+  for (const s of settled) {
+    if (s.supply !== null) results.set(s.address, s.supply);
+  }
+  return results;
 }
 
 export async function checkEvmRpcHealth(
