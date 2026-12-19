@@ -1,4 +1,5 @@
 import { Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
 import type { TokenMetrics } from '../../shared/types.ts';
 import { formatPct, formatUsd, regimeMeta } from '../utils/format.ts';
 import type { NavSection } from './Sidebar.tsx';
@@ -14,10 +15,6 @@ export function ActivitySignalsPanel({
   onSelectToken,
   onNavigate,
 }: ActivitySignalsPanelProps) {
-  // Select 3 distinct investigative signals:
-  // 1. Largest dormant or KYC-gated supply
-  // 2. Highest daily turnover active token
-  // 3. Highest slippage / thin-depth or liquid-quiet disparity
   const dormantTop = [...tokens]
     .filter((t) => t.activityRegime === 'dormant')
     .sort((a, b) => b.issuedValueUsd - a.issuedValueUsd)[0];
@@ -37,7 +34,9 @@ export function ActivitySignalsPanel({
   return (
     <div className="card">
       <div className="card-head" style={{ justifyContent: 'flex-start', alignItems: 'center' }}>
-        <div
+        <motion.div
+          animate={{ rotate: [0, 6, -4, 0] }}
+          transition={{ duration: 4.5, repeat: Infinity, repeatDelay: 3 }}
           style={{
             width: 34,
             height: 34,
@@ -50,7 +49,7 @@ export function ActivitySignalsPanel({
           }}
         >
           <Sparkles size={16} strokeWidth={2.1} />
-        </div>
+        </motion.div>
         <div>
           <h2 className="card-title">Activity signals</h2>
           <p className="card-sub">Auto-flagged · turnover + pool depth</p>
@@ -58,7 +57,7 @@ export function ActivitySignalsPanel({
       </div>
 
       <div className="inset-list">
-        {flagged.map((token) => {
+        {flagged.map((token, idx) => {
           const meta = regimeMeta(token.activityRegime);
           const rightVal =
             token.activityRegime === 'active-trading'
@@ -68,9 +67,14 @@ export function ActivitySignalsPanel({
             token.activityRegime === 'active-trading' ? 'daily turnover' : 'issued supply';
 
           return (
-            <div
+            <motion.div
               key={token.id}
               className="inset-row"
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.32, delay: 0.1 + idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={{ x: 2, transition: { duration: 0.14 } }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => onSelectToken(token)}
               role="button"
               tabIndex={0}
@@ -100,7 +104,7 @@ export function ActivitySignalsPanel({
                   <div style={{ fontSize: 11, color: '#9A9D98' }}>{rightCap}</div>
                 </div>
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>

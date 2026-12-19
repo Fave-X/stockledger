@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   Radio,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 
 export type NavSection = 'overview' | 'underlying' | 'issuers' | 'chains' | 'sources';
 
@@ -39,9 +40,13 @@ export function Sidebar({
       <aside className="sidebar" aria-label="Primary navigation">
         <div className="sidebar-top">
           <div className="sidebar-brand">
-            <div className="brand-badge">
+            <motion.div
+              className="brand-badge"
+              whileHover={{ rotate: 8, scale: 1.05 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+            >
               <Box size={17} strokeWidth={2.2} />
-            </div>
+            </motion.div>
             <span className="brand-wordmark">stockledger</span>
           </div>
 
@@ -49,13 +54,21 @@ export function Sidebar({
             <div className="sidebar-label">MENU</div>
             {MENU_ITEMS.map((item) => {
               const Icon = item.icon;
+              const isActive = activeSection === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  className={`nav-item ${activeSection === item.id ? 'active' : ''}`}
+                  className={`nav-item ${isActive ? 'active' : ''}`}
                   onClick={() => onSelectSection(item.id)}
                 >
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      className="nav-active-bg"
+                      transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                    />
+                  )}
                   <Icon size={16} strokeWidth={1.8} />
                   <span>{item.label}</span>
                 </button>
@@ -67,13 +80,21 @@ export function Sidebar({
             <div className="sidebar-label">GENERAL</div>
             {GENERAL_ITEMS.map((item) => {
               const Icon = item.icon;
+              const isActive = activeSection === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  className={`nav-item ${activeSection === item.id ? 'active' : ''}`}
+                  className={`nav-item ${isActive ? 'active' : ''}`}
                   onClick={() => onSelectSection(item.id)}
                 >
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      className="nav-active-bg"
+                      transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                    />
+                  )}
                   <Icon size={16} strokeWidth={1.8} />
                   <span>{item.label}</span>
                 </button>
@@ -104,17 +125,27 @@ export function Sidebar({
           </span>
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
-          {[...MENU_ITEMS, ...GENERAL_ITEMS].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-item ${activeSection === item.id ? 'active' : ''}`}
-              style={{ width: 'auto', padding: '6px 10px', fontSize: 12 }}
-              onClick={() => onSelectSection(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+          {[...MENU_ITEMS, ...GENERAL_ITEMS].map((item) => {
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`nav-item ${isActive ? 'active' : ''}`}
+                style={{ width: 'auto', padding: '6px 10px', fontSize: 12 }}
+                onClick={() => onSelectSection(item.id)}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="mobile-active-pill"
+                    className="nav-active-bg"
+                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                  />
+                )}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </>

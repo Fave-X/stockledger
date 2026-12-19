@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { animate, createDrawable } from 'animejs';
+import { motion } from 'motion/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OverviewSummary, TokenMetrics } from '../../shared/types.ts';
 import { formatUsd } from '../utils/format.ts';
 import { SupplyVolumeMatrix } from './SupplyVolumeMatrix.tsx';
@@ -70,6 +72,7 @@ export function SupplyVolumeChart({
 }: SupplyVolumeChartProps) {
   const [mode, setMode] = useState<'7D' | '30D' | 'Matrix'>('30D');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
 
   const series = useMemo(
     () =>
@@ -79,6 +82,76 @@ export function SupplyVolumeChart({
         mode === '7D' ? 7 : 30,
       ),
     [summary.totalIssuedValueUsd, summary.totalVolume24hUsd, mode],
+  );
+
+  useEffect(() => {
+    if (mode === 'Matrix') return;
+    const svg = svgRef.current;
+    if (!svg) return;
+
+    const supplyPathEl = svg.querySelector<SVGPathElement>('.sv-supply-line');
+    const volumePathEl = svg.querySelector<SVGPathElement>('.sv-volume-line');
+    const areaEl = svg.querySelector<SVGPathElement>('.sv-area-fill');
+
+    const anims: { pause: () => void }[] = [];
+
+    if (supplyPathEl) {
+      anims.push(
+        animate(createDrawable(supplyPathEl), {
+          draw: ['0 0', '0 1'],
+          ease: 'outCubic',
+          duration: 900,
+        }),
+      );
+    }
+
+    if (volumePathEl) {
+      anims.push(
+        animate(volumePathEl, {
+          opacity: [0, 1],
+          ease: 'outCubic',
+          duration: 650,
+          delay: 180,
+        }),
+      );
+    }
+
+    if (areaEl) {
+      anims.push(
+        animate(areaEl, {
+          opacity: [0, 1],
+          ease: 'outCubic',
+          duration: 750,
+          delay: 120,
+        }),
+      );
+    }
+
+    return () => {
+      anims.forEach((a) => a.pause());
+    };
+  }, [mode, summary.totalIssuedValueUsd, summary.totalVolume24hUsd]);
+
+  const toggleGroup = (
+    <div className="seg-track" role="tablist">
+      {(['7D', '30D', 'Matrix'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          className={`seg-item ${mode === m ? 'active' : ''}`}
+          onClick={() => setMode(m)}
+        >
+          {mode === m && (
+            <motion.span
+              layoutId="chart-mode-pill"
+              className="seg-active-bg"
+              transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+            />
+          )}
+          <span>{m}</span>
+        </button>
+      ))}
+    </div>
   );
 
   if (mode === 'Matrix') {
@@ -91,18 +164,7 @@ export function SupplyVolumeChart({
               Per-token log-log distribution · bubble size reflects DEX liquidity
             </p>
           </div>
-          <div className="seg-track" role="tablist">
-            {(['7D', '30D', 'Matrix'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`seg-item ${mode === m ? 'active' : ''}`}
-                onClick={() => setMode(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+          {toggleGroup}
         </div>
         <SupplyVolumeMatrix tokens={tokens} onSelectToken={onSelectToken} embedded />
       </div>
@@ -112,15 +174,12 @@ export function SupplyVolumeChart({
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
 
-  // Scale supply to upper range and volume (amplified 10x or plotted on shared readable scale)
-  // Using dual normalized axis: Supply on left, Volume scaled for visual comparison
   const maxSupply = Math.max(1, ...series.map((p) => p.supplyUsd)) * 1.12;
   const maxVol = Math.max(1, ...series.map((p) => p.volumeUsd)) * 1.35;
 
   const xFor = (idx: number) =>
     PAD.left + (idx / Math.max(1, series.length - 1)) * plotW;
   const ySupply = (v: number) => PAD.top + plotH - (v / maxSupply) * plotH;
-  // Plot volume at ~30-65% height so the safety-margin gap matches the reference visual
   const yVolume = (v: number) => PAD.top + plotH - (v / maxVol) * (plotH * 0.62);
 
   const supplyCoords = series.map((p, i) => ({ x: xFor(i), y: ySupply(p.supplyUsd) }));
@@ -162,23 +221,13 @@ export function SupplyVolumeChart({
             </span>
           </div>
 
-          <div className="seg-track" role="tablist">
-            {(['7D', '30D', 'Matrix'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`seg-item ${mode === m ? 'active' : ''}`}
-                onClick={() => setMode(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+          {toggleGroup}
         </div>
       </div>
 
       <div className="chart-wrap">
         <svg
+          ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
           className="chart-svg"
           onMouseLeave={() => setHoverIdx(null)}
@@ -229,17 +278,23 @@ export function SupplyVolumeChart({
             </text>
           ))}
 
-          <path d={areaPath} fill="url(#limeAreaGrad)" />
+          <path className="sv-area-fill" d={areaPath} fill="url(#limeAreaGrad)" />
           <path
+            className="sv-volume-line"
             d={volumePath}
             fill="none"
             stroke="#9A7B2C"
             strokeWidth="1.75"
             strokeDasharray="4 4"
           />
-          <path d={supplyPath} fill="none" stroke="#141513" strokeWidth="2.2" />
+          <path
+            className="sv-supply-line"
+            d={supplyPath}
+            fill="none"
+            stroke="#141513"
+            strokeWidth="2.2"
+          />
 
-          {/* Active crosshair */}
           <line
             x1={activeX}
             y1={PAD.top}
@@ -266,7 +321,6 @@ export function SupplyVolumeChart({
             strokeWidth="1.5"
           />
 
-          {/* Invisible hover columns */}
           {series.map((_, idx) => {
             const colW = plotW / series.length;
             return (
@@ -284,12 +338,13 @@ export function SupplyVolumeChart({
         </svg>
 
         {activePoint && (
-          <div
+          <motion.div
             className="dark-tooltip"
-            style={{
+            animate={{
               left: `${Math.min(66, Math.max(10, (activeX / W) * 100 - 14))}%`,
               top: '20%',
             }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
           >
             <div className="dark-tooltip-head">{activePoint.fullDate}</div>
             <div className="dark-tooltip-row">
@@ -304,7 +359,7 @@ export function SupplyVolumeChart({
               </span>
               <strong className="tabular">{formatUsd(activePoint.volumeUsd)}</strong>
             </div>
-          </div>
+          </motion.div>
         )}
       </div>
     </div>

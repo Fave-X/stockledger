@@ -11,9 +11,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "animejs": "^5.1.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "lucide-react": "^0.475.0",
+    "motion": "^15.0.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

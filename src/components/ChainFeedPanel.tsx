@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import { motion } from 'motion/react';
 import type { ChainBreakdown } from '../../shared/types.ts';
 import { formatPct, formatUsd } from '../utils/format.ts';
 import type { NavSection } from './Sidebar.tsx';
@@ -29,7 +30,7 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
       </div>
 
       <div className="inset-list">
-        {topChains.map((c) => {
+        {topChains.map((c, idx) => {
           const isVolLeader = c.volumeSharePct >= 50;
           const badgeClass = isVolLeader
             ? 'pill pill-active'
@@ -40,9 +41,13 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
             c.volumeSharePct > 0 ? `${formatPct(c.volumeSharePct)} vol` : 'Zero DEX';
 
           return (
-            <div
+            <motion.div
               key={c.chainId}
               className="inset-row"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.08 + idx * 0.05 }}
+              whileHover={{ x: 2, transition: { duration: 0.14 } }}
               onClick={() => onNavigate('chains')}
               role="button"
               tabIndex={0}
@@ -63,13 +68,16 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
                 <span className="pill-dot" />
                 {badgeText}
               </span>
-            </div>
+            </motion.div>
           );
         })}
 
-        {/* Institutional pipeline: NYSE on Avalanche */}
-        <div
+        <motion.div
           className="inset-row"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.32 }}
+          whileHover={{ x: 2, transition: { duration: 0.14 } }}
           onClick={() => onNavigate('sources')}
           role="button"
           tabIndex={0}
@@ -93,7 +101,7 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
             <span className="pill-dot" />
             Planned
           </span>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

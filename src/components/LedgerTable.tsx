@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Download, MoreHorizontal } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { ActivityRegime, TokenMetrics } from '../../shared/types.ts';
 import {
@@ -140,17 +141,27 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
                 ['thin-depth', 'Thin', counts['thin-depth']],
                 ['dormant', 'Dormant', counts.dormant],
               ] as const
-            ).map(([key, label, count]) => (
-              <button
-                key={key}
-                type="button"
-                className={`filter-tab ${regimeTab === key ? 'active' : ''}`}
-                onClick={() => setRegimeTab(key)}
-              >
-                <span>{label}</span>
-                <span className="filter-count tabular">{count}</span>
-              </button>
-            ))}
+            ).map(([key, label, count]) => {
+              const isActive = regimeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`filter-tab ${isActive ? 'active' : ''}`}
+                  onClick={() => setRegimeTab(key)}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="ledger-filter-pill"
+                      className="filter-active-bg"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    />
+                  )}
+                  <span>{label}</span>
+                  <span className="filter-count tabular">{count}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -281,9 +292,12 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
                           </div>
                         </div>
                         <div className="mini-bar-track" title="Relative issued supply">
-                          <div
+                          <motion.div
                             className="mini-bar-fill"
-                            style={{ width: `${supplyBarPct}%`, background: barColor }}
+                            initial={{ width: 0 }}
+                            animate={{ width: `${supplyBarPct}%` }}
+                            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                            style={{ background: barColor }}
                           />
                         </div>
                       </div>

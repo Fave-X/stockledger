@@ -137,6 +137,7 @@ select {
 }
 
 .nav-item {
+  position: relative;
   width: 100%;
   border: none;
   background: transparent;
@@ -153,15 +154,28 @@ select {
   transition: background-color 140ms ease, color 140ms ease;
 }
 
+.nav-item > * {
+  position: relative;
+  z-index: 2;
+}
+
 .nav-item:hover {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.05);
 }
 
 .nav-item.active {
-  background: var(--lime);
   color: var(--bg-sidebar);
   font-weight: 700;
+}
+
+.nav-active-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 10px;
+  background: var(--lime);
+  pointer-events: none;
 }
 
 .sidebar-footer {
@@ -545,6 +559,7 @@ select {
 }
 
 .seg-item {
+  position: relative;
   border: none;
   background: transparent;
   padding: 4px 10px;
@@ -553,13 +568,26 @@ select {
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: color 140ms ease;
+}
+
+.seg-item > span {
+  position: relative;
+  z-index: 2;
 }
 
 .seg-item.active {
-  background: var(--bg-surface);
   color: var(--text-primary);
+}
+
+.seg-active-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 6px;
+  background: var(--bg-surface);
   box-shadow: 0 1px 2px rgba(20, 21, 19, 0.08);
+  pointer-events: none;
 }
 
 /* Chart Legend & Tooltip */
@@ -831,6 +859,7 @@ select {
 }
 
 .filter-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -843,6 +872,12 @@ select {
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.filter-tab > * {
+  position: relative;
+  z-index: 2;
 }
 
 .filter-tab:hover {
@@ -851,9 +886,17 @@ select {
 }
 
 .filter-tab.active {
-  background: var(--bg-sidebar);
   border-color: var(--bg-sidebar);
   color: #ffffff;
+}
+
+.filter-active-bg {
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  border-radius: 9px;
+  background: var(--bg-sidebar);
+  pointer-events: none;
 }
 
 .filter-count {

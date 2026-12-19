@@ -1,4 +1,5 @@
 import { Check, Copy, ExternalLink, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useState } from 'react';
 import type { TokenMetrics } from '../../shared/types.ts';
 import {
@@ -41,8 +42,24 @@ export function TokenDossierDrawer({
   }
 
   return (
-    <div className="drawer-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+    <motion.div
+      className="drawer-backdrop"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <motion.div
+        className="drawer-panel"
+        initial={{ x: '100%' }}
+        animate={{ x: 0 }}
+        exit={{ x: '100%' }}
+        transition={{ type: 'spring', stiffness: 360, damping: 36 }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="drawer-header">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -72,37 +89,45 @@ export function TokenDossierDrawer({
         </div>
 
         <div className="kpi-mini-grid">
-          <div className="kpi-mini">
-            <div className="kpi-mini-label">Issued Supply</div>
-            <div className="kpi-mini-val tabular">{formatUsd(token.issuedValueUsd)}</div>
-            <div style={{ fontSize: 11.5, color: '#6B6E6A' }} className="tabular">
-              {formatNumber(token.totalSupply, 2)} tokens @ {formatUsd(token.priceUsd)}
-            </div>
-          </div>
-          <div className="kpi-mini">
-            <div className="kpi-mini-label">24h DEX Volume</div>
-            <div className="kpi-mini-val tabular">{formatUsd(token.volume24hUsd)}</div>
-            <div style={{ fontSize: 11.5, color: '#6B6E6A' }} className="tabular">
-              {formatPct(token.turnoverRatio, true)} daily turnover ·{' '}
-              {token.txns24h.buys + token.txns24h.sells} txns
-            </div>
-          </div>
-          <div className="kpi-mini">
-            <div className="kpi-mini-label">On-Chain DEX Liquidity</div>
-            <div className="kpi-mini-val tabular">{formatUsd(token.liquidityUsd)}</div>
-            <div style={{ fontSize: 11.5, color: '#6B6E6A' }} className="tabular">
-              {formatPct(token.liquidityDepthRatio, true)} of issued supply
-            </div>
-          </div>
-          <div className="kpi-mini">
-            <div className="kpi-mini-label">Est. $50k Trade Impact</div>
-            <div className="kpi-mini-val tabular">
-              {token.estSlippage50kPct !== null ? formatPct(token.estSlippage50kPct) : 'N/A (No Pool)'}
-            </div>
-            <div style={{ fontSize: 11.5, color: '#6B6E6A' }}>
-              Constant-product proxy on top pool
-            </div>
-          </div>
+          {[
+            {
+              label: 'Issued Supply',
+              val: formatUsd(token.issuedValueUsd),
+              sub: `${formatNumber(token.totalSupply, 2)} tokens @ ${formatUsd(token.priceUsd)}`,
+            },
+            {
+              label: '24h DEX Volume',
+              val: formatUsd(token.volume24hUsd),
+              sub: `${formatPct(token.turnoverRatio, true)} daily turnover · ${token.txns24h.buys + token.txns24h.sells} txns`,
+            },
+            {
+              label: 'On-Chain DEX Liquidity',
+              val: formatUsd(token.liquidityUsd),
+              sub: `${formatPct(token.liquidityDepthRatio, true)} of issued supply`,
+            },
+            {
+              label: 'Est. $50k Trade Impact',
+              val:
+                token.estSlippage50kPct !== null
+                  ? formatPct(token.estSlippage50kPct)
+                  : 'N/A (No Pool)',
+              sub: 'Constant-product proxy on top pool',
+            },
+          ].map((k, idx) => (
+            <motion.div
+              key={k.label}
+              className="kpi-mini"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.08 + idx * 0.045 }}
+            >
+              <div className="kpi-mini-label">{k.label}</div>
+              <div className="kpi-mini-val tabular">{k.val}</div>
+              <div style={{ fontSize: 11.5, color: '#6B6E6A' }} className="tabular">
+                {k.sub}
+              </div>
+            </motion.div>
+          ))}
         </div>
 
         <div>
@@ -182,8 +207,13 @@ export function TokenDossierDrawer({
               {shortAddress(token.address)}
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn-outline" style={{ height: 30 }} onClick={handleCopy}>
-                {copied ? <Check size={13} /> : <Copy size={13} />}{' '}
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ height: 30, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                onClick={handleCopy}
+              >
+                {copied ? <Check size={13} /> : <Copy size={13} />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
               <a
@@ -236,7 +266,7 @@ export function TokenDossierDrawer({
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import type { OverviewResponse, TokenMetrics } from '../shared/types.ts';
 import { fetchOverview } from './api/client.ts';
@@ -39,106 +40,154 @@ export function App() {
   }, [loadData]);
 
   return (
-    <div className="crate-shell">
-      <Sidebar
-        activeSection={activeSection}
-        onSelectSection={setActiveSection}
-        liveCount={
-          overview ? overview.summary.liveCount + overview.summary.partialCount : 0
-        }
-        totalCount={overview?.summary.totalDeployments ?? 20}
-      />
-
-      <main className="workspace">
-        <TopBar
+    <MotionConfig reducedMotion="user">
+      <div className="crate-shell">
+        <Sidebar
           activeSection={activeSection}
           onSelectSection={setActiveSection}
-          summary={overview?.summary ?? null}
-          lastUpdated={overview?.lastUpdated ?? null}
-          loading={loading}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          onRefresh={() => void loadData(true)}
+          liveCount={
+            overview ? overview.summary.liveCount + overview.summary.partialCount : 0
+          }
+          totalCount={overview?.summary.totalDeployments ?? 20}
         />
 
-        {error && (
-          <div
-            className="card"
-            style={{ borderColor: '#DC2626', color: '#DC2626', background: '#FEE2E2' }}
-          >
-            <strong>Error loading tracker data:</strong> {error}
-          </div>
-        )}
+        <main className="workspace">
+          <TopBar
+            activeSection={activeSection}
+            onSelectSection={setActiveSection}
+            summary={overview?.summary ?? null}
+            lastUpdated={overview?.lastUpdated ?? null}
+            loading={loading}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onRefresh={() => void loadData(true)}
+          />
 
-        {!overview && loading ? (
-          <div className="card" style={{ padding: 40, textAlign: 'center', color: '#6B6E6A' }}>
-            Querying EVM &amp; Solana RPCs and DexScreener liquidity pools...
-          </div>
-        ) : null}
-
-        {overview && activeSection === 'overview' && (
-          <>
-            <SignalStrip summary={overview.summary} onNavigate={setActiveSection} />
-
-            <div className="row-analytics">
-              <SupplyVolumeChart
-                summary={overview.summary}
-                tokens={overview.tokens}
-                onSelectToken={setSelectedToken}
-              />
-              <ActivitySignalsPanel
-                tokens={overview.tokens}
-                onSelectToken={setSelectedToken}
-                onNavigate={setActiveSection}
-              />
+          {error && (
+            <div
+              className="card"
+              style={{ borderColor: '#DC2626', color: '#DC2626', background: '#FEE2E2' }}
+            >
+              <strong>Error loading tracker data:</strong> {error}
             </div>
+          )}
 
-            <div className="row-operations">
-              <LedgerTable
-                tokens={overview.tokens}
-                searchQuery={searchQuery}
-                onSelectToken={setSelectedToken}
-              />
-              <ChainFeedPanel byChain={overview.byChain} onNavigate={setActiveSection} />
+          {!overview && loading ? (
+            <div className="card" style={{ padding: 40, textAlign: 'center', color: '#6B6E6A' }}>
+              Querying EVM &amp; Solana RPCs and DexScreener liquidity pools...
             </div>
-          </>
-        )}
+          ) : null}
 
-        {overview && activeSection === 'underlying' && (
-          <UnderlyingComparisonView
-            groups={overview.byUnderlying}
-            onSelectToken={setSelectedToken}
-          />
-        )}
+          <AnimatePresence mode="wait">
+            {overview && activeSection === 'overview' && (
+              <motion.div
+                key="overview"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                style={{ display: 'flex', flexDirection: 'column', gap: 18 }}
+              >
+                <SignalStrip summary={overview.summary} onNavigate={setActiveSection} />
 
-        {overview && activeSection === 'issuers' && (
-          <DistributionPanel
-            mode="issuer"
-            byChain={overview.byChain}
-            byIssuer={overview.byIssuer}
-          />
-        )}
+                <div className="row-analytics">
+                  <SupplyVolumeChart
+                    summary={overview.summary}
+                    tokens={overview.tokens}
+                    onSelectToken={setSelectedToken}
+                  />
+                  <ActivitySignalsPanel
+                    tokens={overview.tokens}
+                    onSelectToken={setSelectedToken}
+                    onNavigate={setActiveSection}
+                  />
+                </div>
 
-        {overview && activeSection === 'chains' && (
-          <DistributionPanel
-            mode="chain"
-            byChain={overview.byChain}
-            byIssuer={overview.byIssuer}
-          />
-        )}
+                <div className="row-operations">
+                  <LedgerTable
+                    tokens={overview.tokens}
+                    searchQuery={searchQuery}
+                    onSelectToken={setSelectedToken}
+                  />
+                  <ChainFeedPanel byChain={overview.byChain} onNavigate={setActiveSection} />
+                </div>
+              </motion.div>
+            )}
 
-        {activeSection === 'sources' && <MethodologyView />}
-      </main>
+            {overview && activeSection === 'underlying' && (
+              <motion.div
+                key="underlying"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <UnderlyingComparisonView
+                  groups={overview.byUnderlying}
+                  onSelectToken={setSelectedToken}
+                />
+              </motion.div>
+            )}
 
-      {selectedToken && overview && (
-        <TokenDossierDrawer
-          token={selectedToken}
-          allTokens={overview.tokens}
-          onClose={() => setSelectedToken(null)}
-          onSelectToken={setSelectedToken}
-        />
-      )}
-    </div>
+            {overview && activeSection === 'issuers' && (
+              <motion.div
+                key="issuers"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <DistributionPanel
+                  mode="issuer"
+                  byChain={overview.byChain}
+                  byIssuer={overview.byIssuer}
+                />
+              </motion.div>
+            )}
+
+            {overview && activeSection === 'chains' && (
+              <motion.div
+                key="chains"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <DistributionPanel
+                  mode="chain"
+                  byChain={overview.byChain}
+                  byIssuer={overview.byIssuer}
+                />
+              </motion.div>
+            )}
+
+            {activeSection === 'sources' && (
+              <motion.div
+                key="sources"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <MethodologyView />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+
+        <AnimatePresence>
+          {selectedToken && overview && (
+            <TokenDossierDrawer
+              key="token-dossier-drawer"
+              token={selectedToken}
+              allTokens={overview.tokens}
+              onClose={() => setSelectedToken(null)}
+              onSelectToken={setSelectedToken}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }
 
