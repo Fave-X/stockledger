@@ -282,10 +282,6 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
       if (!isCurated && totalSupply <= 0 && liquidityUsd <= 0 && volume24hUsd <= 0) {
         continue;
       }
-      // Skip dynamic catalog tokens that have no price and no DEX activity to avoid $0 noise rows
-      if (!isCurated && priceUsd <= 0 && liquidityUsd <= 0 && volume24hUsd <= 0) {
-        continue;
-      }
 
       let dataSource: DataSourceStatus = 'snapshot';
       if (supplySource === 'rpc' && marketSource === 'dexscreener') {

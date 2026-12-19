@@ -1,7 +1,7 @@
 export const SOLANA_RPC_URL = 'https://solana-rpc.publicnode.com';
 const SOLANA_FALLBACK_RPC = 'https://api.mainnet-beta.solana.com';
 const RPC_TIMEOUT_MS = 5000;
-const CHUNK_SIZE = 100;
+const CHUNK_SIZE = 10;
 
 function parseMintSupply(rawSupply: string, decimals: number): number | null {
   try {

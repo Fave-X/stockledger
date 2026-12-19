@@ -1,9 +1,9 @@
 import type { TokenRegistryEntry } from '../../shared/types.js';
 
 export const XSTOCKS_CATALOG_URL = 'https://api.xstocks.fi/api/v2/public/assets';
-const TIMEOUT_MS = 4500;
+const TIMEOUT_MS = 3500;
 const CATALOG_TTL_MS = 30 * 60 * 1000;
-const MAX_PAGES = 5;
+const MAX_PAGES = 1;
 
 interface RawXstockDeployment {
   network?: string;
