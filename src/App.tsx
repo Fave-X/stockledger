@@ -5,6 +5,7 @@ import { fetchOverview } from './api/client.ts';
 import { ActivitySignalsPanel } from './components/ActivitySignalsPanel.tsx';
 import { ChainFeedPanel } from './components/ChainFeedPanel.tsx';
 import { DistributionPanel } from './components/DistributionPanel.tsx';
+import { ExecutionLabView } from './components/ExecutionLabView.tsx';
 import { LedgerTable } from './components/LedgerTable.tsx';
 import { LiveTapeRibbon } from './components/LiveTapeRibbon.tsx';
 import { MethodologyView } from './components/MethodologyView.tsx';
@@ -119,6 +120,21 @@ export function App() {
                   />
                   <ChainFeedPanel byChain={overview.byChain} onNavigate={setActiveSection} />
                 </div>
+              </motion.div>
+            )}
+
+            {overview && activeSection === 'execution' && (
+              <motion.div
+                key="execution"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <ExecutionLabView
+                  groups={overview.byUnderlying}
+                  onSelectToken={setSelectedToken}
+                />
               </motion.div>
             )}
 

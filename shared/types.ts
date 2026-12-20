@@ -55,6 +55,9 @@ export interface TokenRegistryEntry {
 export interface TokenMetrics extends TokenRegistryEntry {
   totalSupply: number;
   priceUsd: number;
+  tradFiPriceUsd: number | null;
+  spreadBps: number | null;
+  tradFiMarketState: string | null;
   issuedValueUsd: number;
   volume24hUsd: number;
   liquidityUsd: number;
@@ -137,7 +140,7 @@ export interface OverviewResponse {
 export interface AdapterHealthItem {
   id: string;
   name: string;
-  kind: 'evm-rpc' | 'solana-rpc' | 'dex-api' | 'catalog-api';
+  kind: 'evm-rpc' | 'solana-rpc' | 'dex-api' | 'catalog-api' | 'tradfi-quotes';
   endpoint: string;
   status: 'ok' | 'degraded' | 'unavailable';
   latencyMs: number | null;

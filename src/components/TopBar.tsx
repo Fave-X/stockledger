@@ -19,6 +19,7 @@ interface TopBarProps {
 
 const SECTION_TITLES: Record<NavSection, string> = {
   overview: 'Overview',
+  execution: 'Execution Lab',
   underlying: 'By Underlying Stock',
   issuers: 'Issuers & Transfer Models',
   chains: 'Chains & Settlement Ledgers',

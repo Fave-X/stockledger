@@ -6,10 +6,17 @@ import {
   Layers,
   LayoutGrid,
   Radio,
+  Sliders,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
-export type NavSection = 'overview' | 'underlying' | 'issuers' | 'chains' | 'sources';
+export type NavSection =
+  | 'overview'
+  | 'execution'
+  | 'underlying'
+  | 'issuers'
+  | 'chains'
+  | 'sources';
 
 interface SidebarProps {
   activeSection: NavSection;
@@ -20,6 +27,7 @@ interface SidebarProps {
 
 const MENU_ITEMS: { id: NavSection; label: string; icon: typeof LayoutGrid }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
+  { id: 'execution', label: 'Execution Lab', icon: Sliders },
   { id: 'underlying', label: 'By Stock', icon: Layers },
   { id: 'issuers', label: 'Issuers', icon: Building2 },
   { id: 'chains', label: 'Chains', icon: Activity },

@@ -1,7 +1,7 @@
 import { Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { TokenMetrics } from '../../shared/types.ts';
-import { formatPct, formatUsd, regimeMeta } from '../utils/format.ts';
+import { formatBps, formatPct, formatUsd, regimeMeta } from '../utils/format.ts';
 import type { NavSection } from './Sidebar.tsx';
 import { TokenThumb } from './TokenThumb.tsx';
 
@@ -16,21 +16,30 @@ export function ActivitySignalsPanel({
   onSelectToken,
   onNavigate,
 }: ActivitySignalsPanelProps) {
+  const depegTop = [...tokens]
+    .filter((t) => t.spreadBps !== null && t.liquidityUsd >= 25_000)
+    .sort((a, b) => Math.abs(b.spreadBps ?? 0) - Math.abs(a.spreadBps ?? 0))[0];
+
   const dormantTop = [...tokens]
-    .filter((t) => t.activityRegime === 'dormant')
+    .filter((t) => t.activityRegime === 'dormant' && t.id !== depegTop?.id)
     .sort((a, b) => b.issuedValueUsd - a.issuedValueUsd)[0];
 
   const activeTop = [...tokens]
-    .filter((t) => t.activityRegime === 'active-trading')
+    .filter(
+      (t) =>
+        t.activityRegime === 'active-trading' &&
+        t.id !== depegTop?.id &&
+        t.id !== dormantTop?.id,
+    )
     .sort((a, b) => b.turnoverRatio - a.turnoverRatio)[0];
 
   const quietOrThin = [...tokens]
-    .filter((t) => t.id !== dormantTop?.id && t.id !== activeTop?.id)
+    .filter((t) => t.id !== depegTop?.id && t.id !== dormantTop?.id && t.id !== activeTop?.id)
     .sort((a, b) => b.issuedValueUsd - a.issuedValueUsd)[0];
 
-  const flagged = [dormantTop, quietOrThin, activeTop].filter(
-    (t): t is TokenMetrics => Boolean(t),
-  );
+  const flagged = [depegTop, dormantTop, activeTop, quietOrThin]
+    .filter((t): t is TokenMetrics => Boolean(t))
+    .slice(0, 3);
 
   return (
     <div className="card">
@@ -60,12 +69,17 @@ export function ActivitySignalsPanel({
       <div className="inset-list">
         {flagged.map((token, idx) => {
           const meta = regimeMeta(token.activityRegime);
-          const rightVal =
-            token.activityRegime === 'active-trading'
+          const isDepegFlag = token.id === depegTop?.id && token.spreadBps !== null;
+          const rightVal = isDepegFlag
+            ? formatBps(token.spreadBps)
+            : token.activityRegime === 'active-trading'
               ? formatPct(token.turnoverRatio, true)
               : formatUsd(token.issuedValueUsd);
-          const rightCap =
-            token.activityRegime === 'active-trading' ? 'daily turnover' : 'issued supply';
+          const rightCap = isDepegFlag
+            ? 'vs. TradFi'
+            : token.activityRegime === 'active-trading'
+              ? 'daily turnover'
+              : 'issued supply';
           const meterPct =
             token.activityRegime === 'active-trading'
               ? Math.min(100, Math.max(12, token.turnoverRatio * 200))

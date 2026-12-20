@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { ActivityRegime, TokenMetrics } from '../../shared/types.ts';
 import {
+  formatBps,
   formatNumber,
   formatPct,
   formatUsd,
@@ -244,6 +245,7 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
                   Price <SortIcon col="priceUsd" />
                 </button>
               </th>
+              <th className="num-col">vs. TradFi</th>
               <th>Status</th>
               <th></th>
             </tr>
@@ -257,7 +259,7 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                 >
-                  <td colSpan={7} style={{ textAlign: 'center', padding: 28, color: '#6B6E6A' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: 28, color: '#6B6E6A' }}>
                     No tokenised stock deployments match the current filters.
                   </td>
                 </motion.tr>
@@ -335,6 +337,28 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
                         </div>
                       </td>
                       <td className="num-col">{formatUsd(token.priceUsd)}</td>
+                      <td className="num-col">
+                        {token.spreadBps !== null ? (
+                          <span
+                            className={`pill ${
+                              Math.abs(token.spreadBps) >= 100
+                                ? 'pill-dormant'
+                                : Math.abs(token.spreadBps) >= 40
+                                  ? 'pill-thin'
+                                  : 'pill-active'
+                            }`}
+                            title={
+                              token.tradFiPriceUsd
+                                ? `TradFi ref: ${formatUsd(token.tradFiPriceUsd)}`
+                                : undefined
+                            }
+                          >
+                            {formatBps(token.spreadBps)}
+                          </span>
+                        ) : (
+                          <span style={{ color: '#9A9D98' }}>—</span>
+                        )}
+                      </td>
                       <td>
                         <span className={meta.pillClass}>
                           <span

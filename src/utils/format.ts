@@ -38,6 +38,13 @@ export function formatPct(ratioOrPct: number, isRatio = false): string {
   return `${pct.toFixed(1)}%`;
 }
 
+export function formatBps(bps: number | null): string {
+  if (bps === null || !Number.isFinite(bps)) return '—';
+  const rounded = Math.round(bps);
+  if (rounded === 0) return '0 bps';
+  return `${rounded > 0 ? '+' : ''}${rounded} bps`;
+}
+
 export function shortAddress(address: string): string {
   if (address.length <= 12) return address;
   return `${address.slice(0, 6)}...${address.slice(-4)}`;

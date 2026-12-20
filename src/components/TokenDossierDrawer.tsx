@@ -1,8 +1,9 @@
-import { Check, Copy, ExternalLink, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, FileText, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import type { TokenMetrics } from '../../shared/types.ts';
 import {
+  formatBps,
   formatNumber,
   formatPct,
   formatUsd,
@@ -26,6 +27,7 @@ export function TokenDossierDrawer({
   onSelectToken,
 }: TokenDossierDrawerProps) {
   const [copied, setCopied] = useState(false);
+  const [briefCopied, setBriefCopied] = useState(false);
 
   const meta = regimeMeta(token.activityRegime);
   const siblings = allTokens.filter(
@@ -50,6 +52,32 @@ export function TokenDossierDrawer({
       setTimeout(() => setCopied(false), 1600);
     } catch {
       // Clipboard may be unavailable in restricted contexts
+    }
+  }
+
+  async function handleCopyBrief() {
+    const lines = [
+      `## StockLedger Brief — ${token.symbol} (${token.chainName})`,
+      `- **Underlying:** ${token.underlyingTicker} (${token.underlyingName})`,
+      `- **Issuer & Model:** ${token.issuerName} · ${transferModelLabel(token.transferModel)}`,
+      `- **Issued Supply:** ${formatUsd(token.issuedValueUsd)} (${formatNumber(token.totalSupply, 2)} tokens @ ${formatUsd(token.priceUsd)})`,
+      token.tradFiPriceUsd !== null
+        ? `- **TradFi Reference Spread:** ${formatBps(token.spreadBps)} (ref ${formatUsd(token.tradFiPriceUsd)})`
+        : `- **TradFi Reference Spread:** N/A`,
+      `- **24h DEX Volume:** ${formatUsd(token.volume24hUsd)} (${formatPct(token.turnoverRatio, true)} daily turnover)`,
+      `- **On-Chain DEX Liquidity:** ${formatUsd(token.liquidityUsd)} (${formatPct(token.liquidityDepthRatio, true)} of supply)`,
+      `- **Est. $50K Trade Impact:** ${slippageVal !== null ? formatPct(slippageVal) : 'No public pool'}`,
+      `- **Activity Regime:** ${meta.label}`,
+      `- **Verdict:** ${token.diagnosticSummary}`,
+      `- **Contract:** \`${token.address}\` (${token.explorerUrl})`,
+      `- **Provenance:** Supply=${token.supplySource} · Market=${token.marketSource} · Updated ${token.lastUpdated}`,
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setBriefCopied(true);
+      setTimeout(() => setBriefCopied(false), 1800);
+    } catch {
+      // Clipboard may be unavailable
     }
   }
 
@@ -89,14 +117,27 @@ export function TokenDossierDrawer({
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            className="header-icon-btn"
-            onClick={onClose}
-            aria-label="Close dossier"
-          >
-            <X size={16} />
-          </button>
+          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              className={briefCopied ? 'btn-solid' : 'btn-outline'}
+              style={{ height: 34, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}
+              onClick={handleCopyBrief}
+              title="Copy verifiable Markdown investigation brief"
+            >
+              {briefCopied ? <Check size={13} /> : <FileText size={13} />}
+              <span>{briefCopied ? 'Copied!' : 'Copy Brief'}</span>
+            </button>
+            <button
+              type="button"
+              className="header-icon-btn"
+              style={{ width: 34, height: 34 }}
+              onClick={onClose}
+              aria-label="Close dossier"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         <div className="diagnostic-box">
@@ -125,6 +166,15 @@ export function TokenDossierDrawer({
               val: slippageVal !== null ? formatPct(slippageVal) : 'N/A (No Pool)',
               sub: 'Constant-product proxy on top pool',
             },
+            ...(token.tradFiPriceUsd !== null
+              ? [
+                  {
+                    label: 'vs. TradFi Reference',
+                    val: formatBps(token.spreadBps),
+                    sub: `${token.underlyingTicker} ref ${formatUsd(token.tradFiPriceUsd)}`,
+                  },
+                ]
+              : []),
           ].map((k, idx) => (
             <motion.div
               key={k.label}

@@ -19,6 +19,11 @@ import {
   SOLANA_RPC_URL,
 } from '../adapters/solanaRpc.js';
 import {
+  checkTradFiQuotesHealth,
+  fetchTradFiQuotesBatch,
+  TRADFI_QUOTE_ENDPOINT,
+} from '../adapters/tradfiQuotes.js';
+import {
   checkXstocksCatalogHealth,
   fetchXstocksCatalog,
   XSTOCKS_CATALOG_URL,
@@ -217,8 +222,9 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
       new Set(registry.filter((t) => t.chainId !== 'solana').map((t) => t.chainId)),
     ) as ChainId[];
     const dexChains = Array.from(new Set(registry.map((t) => t.dexScreenerChain)));
+    const allUnderlyings = Array.from(new Set(registry.map((t) => t.underlyingTicker)));
 
-    const [solanaSupplies, evmSupplyMaps, dexMaps] = await Promise.all([
+    const [solanaSupplies, evmSupplyMaps, dexMaps, tradFiQuotes] = await Promise.all([
       fetchSolanaSuppliesBatch(solanaEntries.map((t) => t.address)),
       Promise.all(
         evmChainIds.map(async (chainId) => ({
@@ -242,6 +248,7 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
           ),
         })),
       ),
+      fetchTradFiQuotesBatch(allUnderlyings),
     ]);
 
     const evmByChain = new Map(evmSupplyMaps.map((x) => [x.chainId, x.map]));
@@ -291,6 +298,14 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
       }
 
       const issuedValueUsd = totalSupply * priceUsd;
+      const tradFiQuote = tradFiQuotes.get(entry.underlyingTicker.toUpperCase()) ?? null;
+      const tradFiPriceUsd = tradFiQuote ? tradFiQuote.priceUsd : null;
+      const spreadBps =
+        tradFiPriceUsd && tradFiPriceUsd > 0 && priceUsd > 0
+          ? ((priceUsd - tradFiPriceUsd) / tradFiPriceUsd) * 10000
+          : null;
+      const tradFiMarketState = tradFiQuote ? tradFiQuote.marketState : null;
+
       const classified = classifyActivityRegime({
         symbol: entry.symbol,
         chainName: entry.chainName,
@@ -305,6 +320,9 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
         ...entry,
         totalSupply,
         priceUsd,
+        tradFiPriceUsd,
+        spreadBps,
+        tradFiMarketState,
         issuedValueUsd,
         volume24hUsd,
         liquidityUsd,
@@ -334,8 +352,9 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
 }
 
 export async function getAdapterHealth(): Promise<AdapterHealthResponse> {
-  const [xstocks, dex, solana, eth, arb, base, gnosis] = await Promise.all([
+  const [xstocks, tradfi, dex, solana, eth, arb, base, gnosis] = await Promise.all([
     checkXstocksCatalogHealth(),
+    checkTradFiQuotesHealth(),
     checkDexScreenerHealth(),
     checkSolanaRpcHealth(),
     checkEvmRpcHealth('ethereum'),
@@ -353,6 +372,15 @@ export async function getAdapterHealth(): Promise<AdapterHealthResponse> {
       status: xstocks.ok ? 'ok' : 'unavailable',
       latencyMs: xstocks.latencyMs,
       detail: xstocks.detail,
+    },
+    {
+      id: 'tradfi-quotes',
+      name: 'Yahoo Finance TradFi Quotes',
+      kind: 'tradfi-quotes',
+      endpoint: TRADFI_QUOTE_ENDPOINT,
+      status: tradfi.ok ? 'ok' : 'unavailable',
+      latencyMs: tradfi.latencyMs,
+      detail: tradfi.detail,
     },
     {
       id: 'dexscreener',
