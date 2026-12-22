@@ -100,6 +100,10 @@ export function ExecutionLabView({ groups, onSelectToken }: ExecutionLabViewProp
   const tradFiRef =
     activeGroup?.deployments.find((d) => d.tradFiPriceUsd !== null)?.tradFiPriceUsd ?? null;
 
+  const hasMixedUnits = activeGroup
+    ? new Set(activeGroup.deployments.map((d) => d.unitModel ?? '1:1-share')).size > 1
+    : false;
+
   if (!activeGroup) return null;
 
   return (
@@ -273,6 +277,22 @@ export function ExecutionLabView({ groups, onSelectToken }: ExecutionLabViewProp
           </div>
         </div>
 
+        {hasMixedUnits && (
+          <div
+            style={{
+              background: '#FFFBEB',
+              border: '1px solid #FDE68A',
+              color: '#92400E',
+              borderRadius: 10,
+              padding: '8px 12px',
+              fontSize: 12,
+              marginBottom: 12,
+            }}
+          >
+            Different issuers here use different share unit sizes (e.g., 1:1 share tokens vs custom PreStocks units) — compare estimated slippage and pool depth, not raw per-token price.
+          </div>
+        )}
+
         <div className="table-scroll">
           <table className="crate-table">
             <thead>
@@ -315,6 +335,20 @@ export function ExecutionLabView({ groups, onSelectToken }: ExecutionLabViewProp
                         <div>
                           <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
                             <span>{sim.token.symbol}</span>
+                            {sim.token.unitModel === 'custom-unit' && (
+                              <span
+                                style={{
+                                  background: '#FEF3C7',
+                                  color: '#92400E',
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: 999,
+                                }}
+                              >
+                                Custom unit
+                              </span>
+                            )}
                             {isBest && (
                               <span
                                 style={{

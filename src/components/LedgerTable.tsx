@@ -64,8 +64,10 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
           t.symbol.toLowerCase().includes(q) ||
           t.name.toLowerCase().includes(q) ||
           t.underlyingTicker.toLowerCase().includes(q) ||
+          t.underlyingName.toLowerCase().includes(q) ||
           t.issuerName.toLowerCase().includes(q) ||
-          t.address.toLowerCase().includes(q)
+          t.address.toLowerCase().includes(q) ||
+          (t.searchAliases ?? []).some((alias) => alias.toLowerCase().includes(q))
         );
       })
       .sort((a, b) => {
@@ -336,9 +338,32 @@ export function LedgerTable({ tokens, searchQuery, onSelectToken }: LedgerTableP
                           {formatPct(token.turnoverRatio, true)}
                         </div>
                       </td>
-                      <td className="num-col">{formatUsd(token.priceUsd)}</td>
                       <td className="num-col">
-                        {token.spreadBps !== null ? (
+                        <div>{formatUsd(token.priceUsd)}</div>
+                        {token.unitModel === 'custom-unit' ? (
+                          <div
+                            style={{ fontSize: 11, color: '#B45309', fontWeight: 500 }}
+                            title={token.unitNote}
+                          >
+                            Custom unit
+                          </div>
+                        ) : token.priceSource === 'tradfi-ref' ? (
+                          <div
+                            style={{ fontSize: 11, color: '#9A9D98' }}
+                            title="No open trading pool — valued at live stock market price."
+                          >
+                            Market ref
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="num-col">
+                        {token.unitModel === 'custom-unit' ? (
+                          <span className="pill pill-neutral" title={token.unitNote}>
+                            Private unit
+                          </span>
+                        ) : token.priceSource === 'tradfi-ref' ? (
+                          <span style={{ color: '#9A9D98', fontSize: 12 }}>No DEX</span>
+                        ) : token.spreadBps !== null ? (
                           <span
                             className={`pill ${
                               Math.abs(token.spreadBps) >= 100

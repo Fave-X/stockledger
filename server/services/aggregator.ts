@@ -222,7 +222,9 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
       new Set(registry.filter((t) => t.chainId !== 'solana').map((t) => t.chainId)),
     ) as ChainId[];
     const dexChains = Array.from(new Set(registry.map((t) => t.dexScreenerChain)));
-    const allUnderlyings = Array.from(new Set(registry.map((t) => t.underlyingTicker)));
+    const allTradFiSymbols = Array.from(
+      new Set(registry.map((t) => (t.tradFiSymbol ?? t.underlyingTicker).toUpperCase())),
+    );
 
     const [solanaSupplies, evmSupplyMaps, dexMaps, tradFiQuotes] = await Promise.all([
       fetchSolanaSuppliesBatch(solanaEntries.map((t) => t.address)),
@@ -248,7 +250,7 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
           ),
         })),
       ),
-      fetchTradFiQuotesBatch(allUnderlyings),
+      fetchTradFiQuotesBatch(allTradFiSymbols),
     ]);
 
     const evmByChain = new Map(evmSupplyMaps.map((x) => [x.chainId, x.map]));
@@ -271,8 +273,23 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
       const marketSource: 'dexscreener' | 'snapshot' =
         liveMarket !== null ? 'dexscreener' : 'snapshot';
 
-      const priceUsd =
-        liveMarket && liveMarket.priceUsd > 0 ? liveMarket.priceUsd : snap?.priceUsd ?? 0;
+      const quoteKey = (entry.tradFiSymbol ?? entry.underlyingTicker).toUpperCase();
+      const tradFiQuote =
+        entry.unitModel === 'custom-unit' ? null : tradFiQuotes.get(quoteKey) ?? null;
+      const tradFiPriceUsd = tradFiQuote ? tradFiQuote.priceUsd : null;
+
+      let priceUsd = 0;
+      let priceSource: 'dex' | 'tradfi-ref' | 'snapshot' = 'snapshot';
+      if (liveMarket && liveMarket.priceUsd > 0) {
+        priceUsd = liveMarket.priceUsd;
+        priceSource = 'dex';
+      } else if (entry.unitModel !== 'custom-unit' && tradFiPriceUsd && tradFiPriceUsd > 0) {
+        priceUsd = tradFiPriceUsd;
+        priceSource = 'tradfi-ref';
+      } else {
+        priceUsd = snap?.priceUsd ?? 0;
+        priceSource = 'snapshot';
+      }
 
       let totalSupply = liveSupply ?? snap?.totalSupply ?? 0;
       if (totalSupply === 0 && liveMarket?.impliedMarketCapUsd && priceUsd > 0) {
@@ -298,10 +315,12 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
       }
 
       const issuedValueUsd = totalSupply * priceUsd;
-      const tradFiQuote = tradFiQuotes.get(entry.underlyingTicker.toUpperCase()) ?? null;
-      const tradFiPriceUsd = tradFiQuote ? tradFiQuote.priceUsd : null;
       const spreadBps =
-        tradFiPriceUsd && tradFiPriceUsd > 0 && priceUsd > 0
+        priceSource === 'dex' &&
+        entry.unitModel !== 'custom-unit' &&
+        tradFiPriceUsd &&
+        tradFiPriceUsd > 0 &&
+        priceUsd > 0
           ? ((priceUsd - tradFiPriceUsd) / tradFiPriceUsd) * 10000
           : null;
       const tradFiMarketState = tradFiQuote ? tradFiQuote.marketState : null;
@@ -320,6 +339,7 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
         ...entry,
         totalSupply,
         priceUsd,
+        priceSource,
         tradFiPriceUsd,
         spreadBps,
         tradFiMarketState,

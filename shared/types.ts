@@ -50,11 +50,16 @@ export interface TokenRegistryEntry {
   explorerUrl: string;
   logo?: string;
   notes: string;
+  unitModel?: '1:1-share' | 'custom-unit';
+  unitNote?: string;
+  searchAliases?: string[];
+  tradFiSymbol?: string;
 }
 
 export interface TokenMetrics extends TokenRegistryEntry {
   totalSupply: number;
   priceUsd: number;
+  priceSource?: 'dex' | 'tradfi-ref' | 'snapshot';
   tradFiPriceUsd: number | null;
   spreadBps: number | null;
   tradFiMarketState: string | null;

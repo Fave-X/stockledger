@@ -18,6 +18,7 @@ const FLAGSHIP_TRADFI_TICKERS = [
   'GOOGL',
   'META',
   'SPY',
+  'CSPX.L',
   'QQQ',
   'COIN',
   'MSTR',
@@ -45,7 +46,11 @@ const FLAGSHIP_TRADFI_TICKERS = [
 const quoteCache = new Map<string, TradFiQuote>();
 
 function normalizeYahooSymbol(ticker: string): string {
-  return ticker.trim().toUpperCase().replace(/\./g, '-');
+  const upper = ticker.trim().toUpperCase();
+  if (/\.[A-Z]{1,2}$/.test(upper) && upper !== 'BRK.B') {
+    return upper;
+  }
+  return upper.replace(/\./g, '-');
 }
 
 async function fetchSingleQuote(ticker: string): Promise<TradFiQuote | null> {

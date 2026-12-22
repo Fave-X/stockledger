@@ -12,7 +12,10 @@ export function UnderlyingComparisonView({
 }: UnderlyingComparisonViewProps) {
   return (
     <section className="underlying-grid" aria-label="Comparison by underlying stock">
-      {groups.map((group) => (
+      {groups.map((group) => {
+        const hasMixedUnits =
+          new Set(group.deployments.map((d) => d.unitModel ?? '1:1-share')).size > 1;
+        return (
         <div key={group.underlyingTicker} className="underlying-card">
           <div className="underlying-head">
             <div>
@@ -47,6 +50,22 @@ export function UnderlyingComparisonView({
             </div>
           </div>
 
+          {hasMixedUnits && (
+            <div
+              style={{
+                background: '#FFFBEB',
+                border: '1px solid #FDE68A',
+                color: '#92400E',
+                borderRadius: 10,
+                padding: '8px 12px',
+                fontSize: 12,
+                marginBottom: 10,
+              }}
+            >
+              Different issuers here use different share unit sizes (e.g., 1:1 share tokens vs custom PreStocks units) — compare trading volume and pool depth, not raw per-token price.
+            </div>
+          )}
+
           <div className="table-scroll">
             <table className="crate-table">
               <thead>
@@ -54,6 +73,7 @@ export function UnderlyingComparisonView({
                   <th>Token</th>
                   <th>Issuer</th>
                   <th>Chain</th>
+                  <th className="num-col">Price</th>
                   <th className="num-col">Issued Value</th>
                   <th className="num-col">Supply Share</th>
                   <th className="num-col">24h Volume</th>
@@ -76,6 +96,14 @@ export function UnderlyingComparisonView({
                       <td>{token.issuerName}</td>
                       <td>{token.chainName}</td>
                       <td className="num-col">
+                        <div>{formatUsd(token.priceUsd)}</div>
+                        {token.unitModel === 'custom-unit' && (
+                          <div style={{ fontSize: 10.5, color: '#B45309', fontWeight: 500 }}>
+                            Custom unit
+                          </div>
+                        )}
+                      </td>
+                      <td className="num-col">
                         {formatUsd(token.issuedValueUsd)}{' '}
                         <span style={{ fontSize: 11.5, color: '#9A9D98' }}>
                           ({formatNumber(token.totalSupply, 0)})
@@ -97,7 +125,8 @@ export function UnderlyingComparisonView({
             </table>
           </div>
         </div>
-      ))}
+        );
+      })}
     </section>
   );
 }

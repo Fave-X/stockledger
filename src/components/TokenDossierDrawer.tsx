@@ -144,6 +144,22 @@ export function TokenDossierDrawer({
           <strong>Investigative Readout:</strong> {token.diagnosticSummary}
         </div>
 
+        {token.unitNote && (
+          <div
+            style={{
+              background: '#FFFBEB',
+              border: '1px solid #FDE68A',
+              color: '#92400E',
+              borderRadius: 12,
+              padding: '10px 14px',
+              fontSize: 12.5,
+              lineHeight: 1.45,
+            }}
+          >
+            <strong>Why this price may look different:</strong> {token.unitNote}
+          </div>
+        )}
+
         <div className="kpi-mini-grid">
           {[
             {
@@ -359,9 +375,22 @@ export function TokenDossierDrawer({
                 >
                   <span>
                     <strong>{sib.symbol}</strong> · {sib.issuerName} ({sib.chainName})
+                    <span
+                      style={{
+                        marginLeft: 6,
+                        fontSize: 10.5,
+                        padding: '1px 6px',
+                        borderRadius: 999,
+                        background: sib.unitModel === 'custom-unit' ? '#FEF3C7' : '#ECECE7',
+                        color: sib.unitModel === 'custom-unit' ? '#92400E' : '#4B4E47',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {sib.unitModel === 'custom-unit' ? 'Custom unit' : '1:1'}
+                    </span>
                   </span>
                   <span className="tabular" style={{ color: '#6B6E6A', fontSize: 12 }}>
-                    Supply {formatUsd(sib.issuedValueUsd)} · Vol {formatUsd(sib.volume24hUsd)}
+                    {formatUsd(sib.priceUsd)} · Supply {formatUsd(sib.issuedValueUsd)} · Vol {formatUsd(sib.volume24hUsd)}
                   </span>
                 </button>
               ))}
