@@ -6,7 +6,7 @@ export type ChainId =
   | 'gnosis'
   | 'avalanche';
 
-export type IssuerId = 'xstocks' | 'backed' | 'ondo' | 'dinari';
+export type IssuerId = 'xstocks' | 'backed' | 'ondo' | 'dinari' | 'prestocks';
 
 export type TransferModel = 'permissionless' | 'kyc-gated' | 'hybrid';
 
@@ -38,7 +38,7 @@ export interface TokenRegistryEntry {
   name: string;
   underlyingTicker: string;
   underlyingName: string;
-  assetClass: 'Equity' | 'ETF';
+  assetClass: 'Equity' | 'ETF' | 'Pre-IPO';
   issuerId: IssuerId;
   issuerName: string;
   chainId: ChainId;
@@ -103,7 +103,7 @@ export interface IssuerBreakdown {
 export interface UnderlyingGroup {
   underlyingTicker: string;
   underlyingName: string;
-  assetClass: 'Equity' | 'ETF';
+  assetClass: 'Equity' | 'ETF' | 'Pre-IPO';
   totalIssuedValueUsd: number;
   totalVolume24hUsd: number;
   totalLiquidityUsd: number;

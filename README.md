@@ -23,7 +23,7 @@
   </strong>
 </p>
 
-StockLedger separates **issued on-chain supply** from **actual DEX trading volume**, **executable pool liquidity**, and **live TradFi reference spreads** across 132 tokenised stocks and ETFs (150 on-chain deployments) on Solana, Ethereum, Gnosis, Base, and Arbitrum. It surfaces the overview dashboard, an interactive Execution Lab ($5K–$1M slippage simulator + HHI fragmentation score), cross-issuer underlying comparisons, chain and issuer breakdowns, live adapter health diagnostics, and one-click verifiable Markdown research briefs—with zero API keys required.
+StockLedger separates **issued on-chain supply** from **actual DEX trading volume**, **executable pool liquidity**, and **live TradFi reference spreads** across 140+ tokenised stocks, ETFs, and pre-IPO shares (159+ on-chain deployments) on Solana, Ethereum, Gnosis, Base, and Arbitrum. It surfaces the overview dashboard, an interactive Execution Lab ($5K–$1M slippage simulator + HHI fragmentation score), cross-issuer underlying comparisons, chain and issuer breakdowns, live adapter health diagnostics, and one-click verifiable Markdown research briefs—with zero API keys required.
 
 ## At a glance
 
@@ -31,7 +31,7 @@ StockLedger separates **issued on-chain supply** from **actual DEX trading volum
 |---|---|
 | **What it is** | On-chain investigative terminal for tokenised equities and ETFs |
 | **Who it's for** | RWA analysts, DeFi traders, issuer teams, and market-structure researchers |
-| **Coverage** | 132 underlying stocks & ETFs · 150 deployments · 4 issuers · 5 blockchains |
+| **Coverage** | 140+ underlying stocks, ETFs & pre-IPO shares · 159+ deployments · 5 issuers · 5 blockchains |
 | **Core metrics** | Issued supply, 24h DEX volume, daily turnover %, pool liquidity, `vs. TradFi` spread (bps), HHI fragmentation, `$5K–$1M` slippage |
 | **Keyless data** | Public EVM RPCs (`publicnode.com`), Solana Mainnet RPC, xStocks v2 catalog, DexScreener batch API, Yahoo Finance quote feed |
 | **Provenance** | Every token labels `supplySource` (`rpc` / `snapshot`) and `marketSource` (`dexscreener` / `snapshot`) explicitly |
@@ -171,7 +171,7 @@ Implemented in [`src/components/UnderlyingComparisonView.tsx`](src/components/Un
 | View | Purpose |
 |---|---|
 | **By Stock** | Groups sibling deployments by underlying equity (`NVDA`, `MSFT`, `SPY`, etc.) to expose share splits |
-| **Issuers** | Compares share of issued supply vs. share of 24h DEX volume across xStocks, Backed, Ondo, and Dinari |
+| **Issuers** | Compares share of issued supply vs. share of 24h DEX volume across xStocks, Backed, Ondo, Dinari, and PreStocks (Anthropic, OpenAI, SpaceX, Anduril, Kalshi, Polymarket, Figure AI, Neuralink, Oura) |
 | **Chains** | Compares Solana, Ethereum, Gnosis, Base, and Arbitrum supply vs. trading volume |
 | **Sources & Notes** | Live RPC/API latency table from `/api/health`, framework notes, and institutional pipeline (NYSE on Avalanche) |
 
