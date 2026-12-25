@@ -8,16 +8,19 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "census:pools": "node scripts/build-pool-concentration.mjs"
   },
   "dependencies": {
+    "@zama-fhe/sdk": "^3.10.0",
     "animejs": "^5.1.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "lucide-react": "^0.475.0",
     "motion": "^15.0.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "viem": "^2.58.15"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

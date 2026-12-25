@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { OverviewResponse, TokenMetrics } from '../shared/types.ts';
 import { fetchOverview } from './api/client.ts';
 import { ActivitySignalsPanel } from './components/ActivitySignalsPanel.tsx';
+import { BnbMarketLeakLabView } from './components/BnbMarketLeakLabView.tsx';
 import { ChainFeedPanel } from './components/ChainFeedPanel.tsx';
+import { ConfidentialDeskView } from './components/ConfidentialDeskView.tsx';
 import { DistributionPanel } from './components/DistributionPanel.tsx';
 import { ExecutionLabView } from './components/ExecutionLabView.tsx';
 import { LedgerTable } from './components/LedgerTable.tsx';
@@ -18,7 +20,7 @@ import { TopBar } from './components/TopBar.tsx';
 import { UnderlyingComparisonView } from './components/UnderlyingComparisonView.tsx';
 
 export function App() {
-  const [activeSection, setActiveSection] = useState<NavSection>('overview');
+  const [activeSection, setActiveSection] = useState<NavSection>('confidential');
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [selectedToken, setSelectedToken] = useState<TokenMetrics | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,6 +44,9 @@ export function App() {
   useEffect(() => {
     void loadData(false);
   }, [loadData]);
+
+  const isStandaloneSection =
+    activeSection === 'confidential' || activeSection === 'bnb-market';
 
   return (
     <MotionConfig reducedMotion={motionEnabled ? 'never' : 'always'}>
@@ -69,7 +74,7 @@ export function App() {
             onToggleMotion={() => setMotionEnabled((v) => !v)}
           />
 
-          {error && (
+          {error && !isStandaloneSection && (
             <div
               className="card"
               style={{ borderColor: '#DC2626', color: '#DC2626', background: '#FEE2E2' }}
@@ -78,9 +83,9 @@ export function App() {
             </div>
           )}
 
-          {!overview && loading ? <SkeletonDashboard /> : null}
+          {!overview && loading && !isStandaloneSection ? <SkeletonDashboard /> : null}
 
-          {overview && (
+          {overview && !isStandaloneSection && (
             <LiveTapeRibbon
               tokens={overview.tokens}
               onSelectToken={setSelectedToken}
@@ -88,6 +93,30 @@ export function App() {
           )}
 
           <AnimatePresence mode="wait">
+            {activeSection === 'confidential' && (
+              <motion.div
+                key="confidential"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <ConfidentialDeskView onNavigate={setActiveSection} />
+              </motion.div>
+            )}
+
+            {activeSection === 'bnb-market' && (
+              <motion.div
+                key="bnb-market"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <BnbMarketLeakLabView overview={overview} onNavigate={setActiveSection} />
+              </motion.div>
+            )}
+
             {overview && activeSection === 'overview' && (
               <motion.div
                 key="overview"

@@ -18,6 +18,8 @@ interface TopBarProps {
 }
 
 const SECTION_TITLES: Record<NavSection, string> = {
+  confidential: 'Confidential Desk',
+  'bnb-market': 'BNB Market & Leak Lab',
   overview: 'Overview',
   execution: 'Execution Lab',
   underlying: 'By Underlying Stock',

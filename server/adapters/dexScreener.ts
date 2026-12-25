@@ -46,6 +46,22 @@ export interface DexScreenerMarketResult {
   impliedMarketCapUsd?: number;
 }
 
+const TRUSTED_MEDIAN_DEXES = new Set([
+  'pancakeswap',
+  'uniswap',
+  'raydium',
+  'orca',
+  'meteora',
+  'aerodrome',
+  'sushiswap',
+]);
+
+function computeMedian(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
 function summarizePairs(
   chainId: string,
   tokenAddress: string,
@@ -53,8 +69,11 @@ function summarizePairs(
 ): DexScreenerMarketResult | null {
   if (!Array.isArray(rawPairs) || rawPairs.length === 0) return null;
 
-  const matching = rawPairs
+  const targetAddrLower = tokenAddress.toLowerCase();
+  const baseMatched = rawPairs
     .filter((p) => !p.chainId || p.chainId.toLowerCase() === chainId.toLowerCase())
+    // Exclude spam/unrelated tokens that pair against this stock as the quote token
+    .filter((p) => !p.baseToken?.address || p.baseToken.address.toLowerCase() === targetAddrLower)
     .map((p): DexPool => ({
       dexId: p.dexId ?? 'unknown',
       pairAddress: p.pairAddress ?? '',
@@ -67,10 +86,31 @@ function summarizePairs(
         sells: Number(p.txns?.h24?.sells ?? 0) || 0,
       },
       url: p.url ?? `https://dexscreener.com/${chainId}/${tokenAddress}`,
-    }))
-    .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
+    }));
 
-  if (matching.length === 0) return null;
+  if (baseMatched.length === 0) return null;
+
+  // Exclude extreme price-outlier pools (e.g. broken quote venues >3x or <0.33x median)
+  const pricedWithLiq = baseMatched.filter((p) => p.priceUsd > 0 && p.liquidityUsd > 0);
+  let matching = baseMatched;
+  if (pricedWithLiq.length >= 2) {
+    const deepPriced = pricedWithLiq.filter((p) => p.liquidityUsd >= 500);
+    const preferred = (deepPriced.length > 0 ? deepPriced : pricedWithLiq).filter((p) =>
+      TRUSTED_MEDIAN_DEXES.has(p.dexId.toLowerCase()),
+    );
+    const refSet =
+      preferred.length > 0 ? preferred : deepPriced.length > 0 ? deepPriced : pricedWithLiq;
+    const medianPrice = computeMedian(refSet.map((p) => p.priceUsd));
+    if (medianPrice > 0) {
+      const cleaned = baseMatched.filter(
+        (p) =>
+          p.priceUsd <= 0 || (p.priceUsd <= medianPrice * 3 && p.priceUsd >= medianPrice / 3),
+      );
+      if (cleaned.length > 0) matching = cleaned;
+    }
+  }
+
+  matching = matching.sort((a, b) => b.liquidityUsd - a.liquidityUsd);
 
   const totalLiquidity = matching.reduce((acc, p) => acc + p.liquidityUsd, 0);
   const totalVolume = matching.reduce((acc, p) => acc + p.volume24hUsd, 0);
@@ -87,7 +127,11 @@ function summarizePairs(
     priceUsd = matching.find((p) => p.priceUsd > 0)?.priceUsd ?? 0;
   }
 
-  const mcapPair = rawPairs.find((p) => (p.marketCap ?? 0) > 0 || (p.fdv ?? 0) > 0);
+  const mcapPair = rawPairs.find(
+    (p) =>
+      (!p.baseToken?.address || p.baseToken.address.toLowerCase() === targetAddrLower) &&
+      ((p.marketCap ?? 0) > 0 || (p.fdv ?? 0) > 0),
+  );
   const impliedMarketCapUsd = mcapPair?.marketCap || mcapPair?.fdv || undefined;
 
   return {
@@ -154,6 +198,21 @@ export async function fetchDexScreenerBatch(
   const out = new Map<string, DexScreenerMarketResult>();
   const unique = Array.from(new Set(addresses));
   if (unique.length === 0) return out;
+
+  // On BSC, `/tokens/v1/bsc/` returns only 1 pair per token and can drop main PancakeSwap venues.
+  // Query `/token-pairs/v1/bsc/{address}` per address for complete official pool depth.
+  if (chainId.toLowerCase() === 'bsc') {
+    const results = await Promise.all(
+      unique.map(async (addr) => ({
+        addr: addr.toLowerCase(),
+        data: await fetchDexScreenerPairs('bsc', addr),
+      })),
+    );
+    for (const item of results) {
+      if (item.data) out.set(item.addr, item.data);
+    }
+    return out;
+  }
 
   const chunks: string[][] = [];
   for (let i = 0; i < unique.length; i += BATCH_SIZE) {

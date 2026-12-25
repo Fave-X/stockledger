@@ -1,0 +1,280 @@
+{
+  "project": "StockLedger Confidential",
+  "track": "Zama — Confidential Onchain Finance (BNB Chain Privacy Hackathon)",
+  "chainId": 97,
+  "network": "BNB Smart Chain Testnet",
+  "updatedAt": "2026-12-25",
+  "coreThesis": "Private submission routes hide a trade until it lands on-chain. They do not hide your growing position afterwards. Encrypted math computes on persistent hidden state.",
+  "contracts": {
+    "ConfidentialAccumulationProgram": {
+      "address": "0x97550E8418E12460FD6d6d518735eD5Fae207440",
+      "sourcifyStatus": "exact_match",
+      "sourcifyJobId": "ddc62528-0cd3-4fcc-a99d-89e7644164eb",
+      "fields": [
+        {
+          "field": "owner",
+          "solidityType": "address",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public (supports wallet screening and compliance checks)",
+          "note": "Plan creator wallet remains visible on the public receipt page."
+        },
+        {
+          "field": "auditor",
+          "solidityType": "address",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Shows whether a temporary reviewer address is currently attached (zero address after revoke)."
+        },
+        {
+          "field": "auditorExpiresAt",
+          "solidityType": "uint64",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Unix expiry timestamp after which future step receipts stop granting access to the auditor."
+        },
+        {
+          "field": "anchorPrice6",
+          "solidityType": "uint64",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Public reference price recorded from StockPriceOracle when the plan was created (6 decimals)."
+        },
+        {
+          "field": "clipSeq",
+          "solidityType": "uint64",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Step counter incremented on every processed step, whether it bought shares or skipped silently."
+        },
+        {
+          "field": "active",
+          "solidityType": "bool",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Whether the buying plan is still open to process new steps."
+        },
+        {
+          "field": "targetBudget",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Plan owner and active auditor (signed permission required); rotated on revoke",
+          "note": "Total hidden USD budget across all buying steps (6 decimals)."
+        },
+        {
+          "field": "perClipCap",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Plan owner and active auditor; rotated on revoke",
+          "note": "Maximum hidden USD size allowed in any single buying step."
+        },
+        {
+          "field": "maxDeviationBps",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Plan owner and active auditor; rotated on revoke",
+          "note": "Maximum hidden price rise above the starting reference price (100 = 1.00%)."
+        },
+        {
+          "field": "spendSalt",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Contract only (internal math)",
+          "note": "Random non-zero 32-bit offset added to internal accumulators to prevent identical code-hash collisions with token balances."
+        },
+        {
+          "field": "saltedTargetBudget",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Contract only (internal math)",
+          "note": "targetBudget + spendSalt stored internally for overflow-safe budget checks."
+        },
+        {
+          "field": "saltedAccumulatedSpend",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Contract only (internal math)",
+          "note": "Running USD total plus spendSalt so empty-start totals never collide with public zero-balance codes."
+        },
+        {
+          "field": "reportedSpend",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Plan owner and active auditor; rotated on revoke",
+          "note": "saltedAccumulatedSpend - spendSalt exposed solely to allowed readers."
+        },
+        {
+          "field": "lastClipUsdc",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Plan owner and active auditor; rotated on revoke",
+          "note": "Actual private dollars spent in the latest step (0 on a silent skip)."
+        },
+        {
+          "field": "lastClipShares",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Plan owner and active auditor; rotated on revoke",
+          "note": "Actual wrapped shares received in the latest step (0 on a silent skip)."
+        },
+        {
+          "field": "lastClipFilled",
+          "solidityType": "ebool",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Plan owner and active auditor; rotated on revoke",
+          "note": "Hidden yes/no outcome showing whether the latest step bought shares or skipped."
+        },
+        {
+          "field": "ProgramCreated / ClipProcessed / AuditorGranted / AuditorRevoked events",
+          "solidityType": "event",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Events publish only plan ID, owner address, step number, timestamp, and public oracle price — never dollar sizes, limits, or buy-vs-skip outcomes."
+        }
+      ]
+    },
+    "StockPriceOracle": {
+      "address": "0xA14F5315c4A904373CA33dD0Bd8FBFF578956a44",
+      "sourcifyStatus": "exact_match",
+      "sourcifyJobId": "6af911b1-5ca2-4909-bc81-ebda7955501f",
+      "fields": [
+        {
+          "field": "feeds[token].price6",
+          "solidityType": "uint64",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Practice reference price synced from public StockLedger feeds (6 decimals). Production replaces the updater wallet with Chainlink Data Streams or Pyth."
+        },
+        {
+          "field": "feeds[token].updatedAt",
+          "solidityType": "uint64",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Last update time checked against maxStaleness so old prices are rejected."
+        },
+        {
+          "field": "feeds[token].symbol",
+          "solidityType": "bytes32",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Stock symbol tag (e.g. NVDAB)."
+        },
+        {
+          "field": "owner / updater / maxStaleness",
+          "solidityType": "address / address / uint64",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Admin roles and freshness window controlling who may refresh practice prices."
+        }
+      ]
+    },
+    "ConfidentialNVDAB": {
+      "address": "0x5bFe4098da470978D7558Bf80c61DA51CA49B73D",
+      "sourcifyStatus": "exact_match",
+      "sourcifyJobId": "e3ad32fb-f2a9-4601-9c8c-b0e2f2958d83",
+      "standard": "OpenZeppelin ERC7984ERC20Wrapper (v0.6.0-rc.0, 6 decimals)",
+      "fields": [
+        {
+          "field": "confidentialBalanceOf(account)",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Token holder only (signed permission required)",
+          "note": "Hidden balance of wrapped practice NVDAb shares."
+        },
+        {
+          "field": "confidentialTransferFrom amount",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Sender, receiver, and authorized contract",
+          "note": "Moves 0 or real shares with the same public footprint."
+        },
+        {
+          "field": "wrap / unwrap amounts",
+          "solidityType": "uint256",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public (boundary event)",
+          "note": "Honest boundary leak: moving regular tokens into or out of the wrapper reveals the moved amount once on the public receipt page."
+        },
+        {
+          "field": "isOperator(holder, spender)",
+          "solidityType": "(bool, euint64)",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public approval flag (expiry visible); encrypted spending cap stays hidden",
+          "note": "Allows the buying vault to settle stock legs from the separate pre-funded Desk wallet."
+        }
+      ]
+    },
+    "ZamaCUSDCMock": {
+      "address": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+      "source": "https://github.com/zama-ai/protocol-registry/blob/main/testnet.md",
+      "standard": "Official Zama Chain 97 confidential USDC mock (6 decimals)",
+      "fields": [
+        {
+          "field": "confidentialBalanceOf(account)",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Token holder only (signed permission required)",
+          "note": "Hidden balance of locked practice dollars."
+        },
+        {
+          "field": "confidentialTransferFrom amount",
+          "solidityType": "euint64",
+          "publicOnBscScan": false,
+          "encrypted": true,
+          "whoCanRead": "Sender, receiver, and authorized contract",
+          "note": "Moves 0 or real dollars without changing public fee or log count."
+        },
+        {
+          "field": "wrap / unwrap amounts",
+          "solidityType": "uint256",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public (boundary event)",
+          "note": "Honest boundary leak: wrapping USDCMock in or unwrapping back out reveals the amount once."
+        },
+        {
+          "field": "isOperator(holder, spender)",
+          "solidityType": "bool",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public",
+          "note": "Shows whether the buyer approved the accumulation vault to move locked practice dollars."
+        }
+      ]
+    }
+  },
+  "explicitLimitations": [
+    "Public wallet addresses, stock ticker names, timestamps, and step counters remain visible on the public receipt page.",
+    "Wrapping public tokens in and unwrapping private tokens out reveals the wrapped or unwrapped amount once publicly.",
+    "Revoking an auditor rotates all 7 user-facing encrypted codes so future reads and updates are blocked, but values an auditor already unlocked before revocation cannot be un-seen.",
+    "Unwrapping wrapped private tokens back to regular tokens is a two-step asynchronous wait (request unwrap, wait for Zama unlock server signature, then claim).",
+    "Real BNB Chain bStocks use a growing share multiplier (BEP-677) for dividends and splits; a real-money launch requires a multiplier-aware wrapper instead of a fixed 1:1 wrapper.",
+    "Testnet uses practice tokens (MockNVDAB, USDCMock), a pre-funded practice Desk seller wallet, and a synced practice price board (StockPriceOracle).",
+    "Confidential wrappers inherit freeze controls from the underlying token issuer, as shown when Circle froze roughly $12.6M inside a pooled private USDC contract in May 2026 under court order."
+  ]
+}

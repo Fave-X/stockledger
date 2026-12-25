@@ -1,6 +1,7 @@
 import type { ChainId } from '../../shared/types.js';
 
 export const EVM_RPC_URLS: Partial<Record<ChainId, string>> = {
+  bnb: 'https://bsc-rpc.publicnode.com',
   ethereum: 'https://ethereum-rpc.publicnode.com',
   arbitrum: 'https://arbitrum-one-rpc.publicnode.com',
   base: 'https://base-rpc.publicnode.com',

@@ -1,16 +1,20 @@
 import {
   Activity,
+  BarChart3,
   Box,
   Building2,
   FileText,
   Layers,
   LayoutGrid,
   Radio,
+  Shield,
   Sliders,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
 export type NavSection =
+  | 'confidential'
+  | 'bnb-market'
   | 'overview'
   | 'execution'
   | 'underlying'
@@ -26,6 +30,8 @@ interface SidebarProps {
 }
 
 const MENU_ITEMS: { id: NavSection; label: string; icon: typeof LayoutGrid }[] = [
+  { id: 'confidential', label: 'Confidential Desk', icon: Shield },
+  { id: 'bnb-market', label: 'BNB Leak Lab', icon: BarChart3 },
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
   { id: 'execution', label: 'Execution Lab', icon: Sliders },
   { id: 'underlying', label: 'By Stock', icon: Layers },

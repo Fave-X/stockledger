@@ -5,3 +5,10 @@ dist/
 .env.*
 *.log
 .DS_Store
+
+# Foundry build artifacts
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+contracts/dependencies/
+contracts/lib/

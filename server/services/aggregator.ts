@@ -372,10 +372,11 @@ export async function getOverview(forceRefresh = false): Promise<OverviewRespons
 }
 
 export async function getAdapterHealth(): Promise<AdapterHealthResponse> {
-  const [xstocks, tradfi, dex, solana, eth, arb, base, gnosis] = await Promise.all([
+  const [xstocks, tradfi, dex, bnb, solana, eth, arb, base, gnosis] = await Promise.all([
     checkXstocksCatalogHealth(),
     checkTradFiQuotesHealth(),
     checkDexScreenerHealth(),
+    checkEvmRpcHealth('bnb'),
     checkSolanaRpcHealth(),
     checkEvmRpcHealth('ethereum'),
     checkEvmRpcHealth('arbitrum'),
@@ -410,6 +411,15 @@ export async function getAdapterHealth(): Promise<AdapterHealthResponse> {
       status: dex.ok ? 'ok' : 'unavailable',
       latencyMs: dex.latencyMs,
       detail: dex.detail,
+    },
+    {
+      id: 'bnb',
+      name: 'BNB Chain Mainnet RPC',
+      kind: 'evm-rpc',
+      endpoint: EVM_RPC_URLS.bnb ?? '',
+      status: bnb.ok ? 'ok' : 'unavailable',
+      latencyMs: bnb.latencyMs,
+      detail: bnb.detail,
     },
     {
       id: 'solana',

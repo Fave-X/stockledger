@@ -1,0 +1,246 @@
+{
+  "chainId": 97,
+  "network": "bsc-testnet",
+  "rpcUrl": "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+  "deployer": "0xBaD325Ab629314358Ee25A82578B5DA63c099A9D",
+  "deployedAt": "2026-12-25T16:39:37Z",
+  "contracts": {
+    "MockNVDAB": {
+      "address": "0x076548BdcB7036D192F9BD54b70A80e362B1Cd03",
+      "symbol": "mNVDAB",
+      "decimals": 6,
+      "bscscanUrl": "https://testnet.bscscan.com/address/0x076548BdcB7036D192F9BD54b70A80e362B1Cd03",
+      "sourcifyJobId": "2cae0853-c796-40fd-8a86-dc39e7de70db"
+    },
+    "ConfidentialNVDAB": {
+      "address": "0x5bFe4098da470978D7558Bf80c61DA51CA49B73D",
+      "symbol": "cNVDAB",
+      "decimals": 6,
+      "underlying": "0x076548BdcB7036D192F9BD54b70A80e362B1Cd03",
+      "bscscanUrl": "https://testnet.bscscan.com/address/0x5bFe4098da470978D7558Bf80c61DA51CA49B73D",
+      "sourcifyJobId": "e3ad32fb-f2a9-4601-9c8c-b0e2f2958d83"
+    },
+    "USDCMock": {
+      "address": "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC",
+      "symbol": "USDCMock",
+      "decimals": 6,
+      "bscscanUrl": "https://testnet.bscscan.com/address/0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC",
+      "source": "underlying() of Zama cUSDCMock"
+    },
+    "ZamaCUSDCMock": {
+      "address": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+      "symbol": "cUSDCMock",
+      "decimals": 6,
+      "underlying": "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC",
+      "bscscanUrl": "https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78",
+      "source": "https://github.com/zama-ai/protocol-registry/blob/main/testnet.md"
+    },
+    "StockPriceOracle": {
+      "address": "0xA14F5315c4A904373CA33dD0Bd8FBFF578956a44",
+      "role": "Testnet mock reference price oracle synced from live StockLedger feeds",
+      "initialNvdaPrice6": "141380000",
+      "bscscanUrl": "https://testnet.bscscan.com/address/0xA14F5315c4A904373CA33dD0Bd8FBFF578956a44",
+      "sourcifyJobId": "6af911b1-5ca2-4909-bc81-ebda7955501f",
+      "sourcifyStatus": "exact_match"
+    },
+    "ConfidentialAccumulationProgram": {
+      "address": "0x97550E8418E12460FD6d6d518735eD5Fae207440",
+      "deskAddress": "0x7e38e157dDB06deEdb721DBA25A59E17c574AB6f",
+      "bscscanUrl": "https://testnet.bscscan.com/address/0x97550E8418E12460FD6d6d518735eD5Fae207440",
+      "sourcifyJobId": "ddc62528-0cd3-4fcc-a99d-89e7644164eb",
+      "sourcifyStatus": "exact_match"
+    }
+  },
+  "foundryProofSuite": {
+    "testsPassed": 12,
+    "testsFailed": 0,
+    "hcuBenchmarks": {
+      "networkLimitGlobal": 20000000,
+      "networkLimitDepth": 5000000,
+      "createProgram": { "global": 2033288, "depth": 381032 },
+      "executeClipFill": { "global": 5124352, "depth": 3148064 },
+      "executeClipSkip": { "global": 5124352, "depth": 3148064 },
+      "grantAuditor": { "global": 0, "depth": 0 },
+      "revokeAuditor": { "global": 820032, "depth": 133000 }
+    },
+    "sameStateComparison": {
+      "fillLogCount": 71,
+      "skipLogCount": 71,
+      "fillGas": 1886810,
+      "skipGas": 1886889,
+      "internalExecuteClipGasMatch": 1888029
+    }
+  },
+  "phase2LiveThreeClipProof": {
+    "verifiedAt": "2026-12-25T17:39:14.743Z",
+    "programId": "1",
+    "oraclePrice6": "141380000",
+    "buyerAddress": "0xBaD325Ab629314358Ee25A82578B5DA63c099A9D",
+    "buyerRemainingTbnb": "0.255802933",
+    "deskAddress": "0x7e38e157dDB06deEdb721DBA25A59E17c574AB6f",
+    "deskRemainingTbnb": "0.029383366",
+    "deskFundTx": "0x7209ab1a542ca9bd0183cc08f04798768cbec073cbb25b604d3b649a6990debd",
+    "deskSetupTxs": {
+      "mintTx": "0xaf66f286b2e58731b1f1b42c2329b9f155869d1a52c322177139f012b6b136e9",
+      "approveTx": "0x146cefa4c60086189315a93213f9eed912847ef93f8fbf1a8e4ce4d4ad37cdc7",
+      "wrapTx": "0x3b09bacbae4585a6d3f2c5c8a49a24e0d0090dd04a9d32d6e394ecaefd4f64b5",
+      "setOperatorTx": "0x4b72c7ad61d2c6aab9efc4bd839e03343da0675c0e18d2d7e01bc19b26bf788e"
+    },
+    "buyerSetOperatorTx": "0x0494cdfae6c7311eb426464080ac665dc75b9d2c7fc1a8fbc17087f2c0dd7e9d",
+    "createProgramTx": "0x7c8c261bcc7e9666f1cf820625990a87020d1c73b0f1632e786a8f344ac5e774",
+    "createProgramGasUsed": "1869136",
+    "clips": [
+      {
+        "clip": 1,
+        "expectedOutcome": "fill",
+        "txHash": "0x5f3fe946d96557962ffca1cd3282d10e38a4d4cd1fa424c984340d1819fa8677",
+        "gasUsed": "1731385",
+        "logCount": 72,
+        "blockNumber": "150576399"
+      },
+      {
+        "clip": 2,
+        "expectedOutcome": "fill",
+        "txHash": "0x3332e576eb0191f9ae5347dac0a090571418df84d3c8972824520ec83fd21943",
+        "gasUsed": "1733397",
+        "logCount": 72,
+        "blockNumber": "150576422"
+      },
+      {
+        "clip": 3,
+        "expectedOutcome": "silent_zero_fill",
+        "txHash": "0xc8157d097efd46f772a413cad8a158fc3ba4ee2391c0960783f21d4e696b2091",
+        "gasUsed": "1733409",
+        "logCount": 72,
+        "blockNumber": "150576444"
+      }
+    ],
+    "decrypted": {
+      "targetBudgetBaseUnits": "25000000000",
+      "reportedSpendBaseUnits": "20000000000",
+      "reportedSpendFormatted": "20000",
+      "lastClipUsdcBaseUnits": "0",
+      "lastClipSharesBaseUnits": "0",
+      "lastClipFilled": false,
+      "buyerCUsdcBaseUnits": "80000000000",
+      "buyerCUsdcFormatted": "80000",
+      "buyerCNvdabBaseUnits": "1141462724",
+      "buyerCNvdabFormatted": "1141.462724"
+    },
+    "strangerRefusal": {
+      "address": "0xe639a8e17d4B2a490d11247036cE4FeDB7d28bf8",
+      "blocked": true,
+      "errorName": "NotEntitledError",
+      "errorCode": "NOT_ENTITLED"
+    }
+  },
+  "phase4ThreeWalletAclProof": {
+    "verifiedAt": "2026-12-25T18:28:06.848Z",
+    "chainId": 97,
+    "programId": "1",
+    "wallets": {
+      "buyer": "0xBaD325Ab629314358Ee25A82578B5DA63c099A9D",
+      "auditor": "0x3D8B2EDCA093906618a03E311222e9b70A119FE6",
+      "stranger": "0xf476681D0F1d1ab1fca502A44441ACC5738f35AA"
+    },
+    "buyerRemainingTbnb": "0.254875888",
+    "grantAuditorTx": "0xadfe1d74224cbe302ea8922d22f14d4a5dc06e2ada8eb774522033b206dcd542",
+    "grantAuditorGasUsed": "297639",
+    "grantAuditorBlockNumber": "150582433",
+    "grantAuditorExpiresAt": "1798226617",
+    "revokeAuditorTx": "0x2e12fd4179552cc01e382e6ba416e431390d84d695237d5900a36f5d96bb6fc5",
+    "revokeAuditorGasUsed": "629406",
+    "revokeAuditorBlockNumber": "150582984",
+    "postRevokeAuditorAddress": "0x0000000000000000000000000000000000000000",
+    "rotatedHandleCount": 7,
+    "handleRotation": [
+      {
+        "field": "targetBudget",
+        "before": "0xb8699d03226289d089236c794e05547e3ebf4ad966ff00000000000000610500",
+        "after": "0x720c76803438d0b5d2c9e70a5f6fb7b0845cfc5d22ff00000000000000610500",
+        "rotated": true
+      },
+      {
+        "field": "perClipCap",
+        "before": "0xd3b8768a76056e7e8a226be78dac4e4b4550759e89ff00000000000000610500",
+        "after": "0xf602f05e603d86463846a9e0af353093c9c86ed046ff00000000000000610500",
+        "rotated": true
+      },
+      {
+        "field": "maxDeviationBps",
+        "before": "0xf3ad910ef3636beb105a58b5e0da1ddd4aabcc5ee20200000000000000610500",
+        "after": "0xbdf37ab3799fda30eafd17a122864183fc9c51f83bff00000000000000610500",
+        "rotated": true
+      },
+      {
+        "field": "reportedSpend",
+        "before": "0xc3e51d14c3ff5162fca3317df6f992d7501f63faeaff00000000000000610500",
+        "after": "0x3e35ced0e8ae7a8805adb49441f8e1e233b40cd2bfff00000000000000610500",
+        "rotated": true
+      },
+      {
+        "field": "lastClipUsdc",
+        "before": "0xd6c0bb71c78dd6cd771aafe3a5e119fa61c36d017fff00000000000000610500",
+        "after": "0x541cf8b78e440e12d49a56ae6b729fb50bc3802dffff00000000000000610500",
+        "rotated": true
+      },
+      {
+        "field": "lastClipShares",
+        "before": "0x40765797f83ab23e3f9bf3304f640bc2c34b6aa6ebff00000000000000610500",
+        "after": "0xe474fa21c0070f01eae8ff76061914621f6ae94055ff00000000000000610500",
+        "rotated": true
+      },
+      {
+        "field": "lastClipFilled",
+        "before": "0xcbaed47278b49cc9dae3156efe43309420e7a74f63ff00000000000000610000",
+        "after": "0x37744bb2afc2ae0e2ca709d23d4588e52ffbdcf0eaff00000000000000610000",
+        "rotated": true
+      }
+    ],
+    "permittedCount": 6,
+    "permittedTotal": 6,
+    "refusedCount": 6,
+    "refusedTotal": 6,
+    "permitted": [
+      { "check": "granted_auditor_targetBudget", "allowed": true, "value": "25000" },
+      { "check": "granted_auditor_perClipCap", "allowed": true, "value": "15000" },
+      { "check": "granted_auditor_reportedSpend", "allowed": true, "value": "20000" },
+      { "check": "granted_auditor_lastClipFilled", "allowed": true, "value": false },
+      { "check": "post_revoke_buyer_targetBudget", "allowed": true, "value": "25000" },
+      { "check": "post_revoke_buyer_reportedSpend", "allowed": true, "value": "20000" }
+    ],
+    "refused": [
+      { "check": "pre_grant_auditor_reportedSpend", "allowed": false, "errorName": "NotEntitledError", "errorCode": "NOT_ENTITLED" },
+      { "check": "pre_grant_stranger_reportedSpend", "allowed": false, "errorName": "NotEntitledError", "errorCode": "NOT_ENTITLED" },
+      { "check": "active_grant_stranger_targetBudget", "allowed": false, "errorName": "NotEntitledError", "errorCode": "NOT_ENTITLED" },
+      { "check": "active_grant_stranger_reportedSpend", "allowed": false, "errorName": "NotEntitledError", "errorCode": "NOT_ENTITLED" },
+      { "check": "post_revoke_auditor_targetBudget", "allowed": false, "errorName": "NotEntitledError", "errorCode": "NOT_ENTITLED" },
+      { "check": "post_revoke_auditor_reportedSpend", "allowed": false, "errorName": "NotEntitledError", "errorCode": "NOT_ENTITLED" }
+    ]
+  },
+  "smokeTest": {
+    "mintTx": "0xa4ac743d30eb7850a4e4271b1fbdb9fc54ce219e9cd70d270960ce6418f986d0",
+    "approveTx": "0x066ff6330dc8bc9018cccafd83ab05e05248e1c651619fc21efd26353e2c860f",
+    "wrapTx": "0x47163cf22ca0e1ab449fc0b3207918483bd6d2cbb9cb0aa7428fd1f7db4b4c62",
+    "encryptedBalanceHandle": "0xcd4676f414b7e5c86f26c3dc3d572162fd100098aeff00000000000000610500",
+    "wrappedAmountBaseUnits": "1000000000"
+  },
+  "liveRelayerVerification": {
+    "verifiedAt": "2026-12-25T17:17:47.348Z",
+    "sdkVersion": "@zama-fhe/sdk@3.10.0",
+    "relayerUrl": "https://relayer.testnet.zama.org",
+    "remainingTbnb": "0.295747424",
+    "cNvdabDecryptedBaseUnits": "1000000000",
+    "cNvdabDecryptedFormatted": "1000",
+    "strangerAddress": "0x2d3442f9daa11971c59C984F12A232263a2e8614",
+    "strangerRefusalErrorName": "NotEntitledError",
+    "strangerRefusalErrorCode": "NOT_ENTITLED",
+    "usdcMintTx": "0x8e90f2d034cd050c0541bb44f5f6c4a3f919ce2eaaa0a9c49f51989a6fbe0105",
+    "usdcApproveTx": "0x6ce9840a94a44bd12a973cbcee0ceb0e40a5b1663932c693f2ecbfffaa7f31db",
+    "usdcWrapTx": "0xc9ec5d9b04cd0071e86d941a17126763d73e926f21c3a135a852559d4af70c10",
+    "cUsdcEncryptedHandle": "0xbaaa6e832c21adefec7418084f6be2f2693e30566fff00000000000000610500",
+    "cUsdcDecryptedBaseUnits": "100000000000",
+    "cUsdcDecryptedFormatted": "100000",
+    "notes": "Local PC clock ran ~5s ahead of relayer clock; waiting 10s after permit signing resolved requestValidity 400 validation_failed. Phase 3 browser UI should account for slight client-vs-relayer clock skew."
+  }
+}

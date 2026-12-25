@@ -1,4 +1,5 @@
 export type ChainId =
+  | 'bnb'
   | 'solana'
   | 'ethereum'
   | 'arbitrum'
@@ -6,7 +7,13 @@ export type ChainId =
   | 'gnosis'
   | 'avalanche';
 
-export type IssuerId = 'xstocks' | 'backed' | 'ondo' | 'dinari' | 'prestocks';
+export type IssuerId =
+  | 'bstocks'
+  | 'xstocks'
+  | 'backed'
+  | 'ondo'
+  | 'dinari'
+  | 'prestocks';
 
 export type TransferModel = 'permissionless' | 'kyc-gated' | 'hybrid';
 

@@ -1,0 +1,6 @@
+forge-std/=dependencies/forge-std/src/
+encrypted-types/=dependencies/encrypted-types/
+@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
+@fhevm/forge/=dependencies/fhevm-forge/src/
+@openzeppelin/contracts/=dependencies/openzeppelin-contracts/contracts/
+@openzeppelin/confidential-contracts/=dependencies/openzeppelin-confidential-contracts/contracts/
