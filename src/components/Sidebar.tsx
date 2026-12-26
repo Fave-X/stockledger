@@ -1,5 +1,4 @@
 import {
-  Activity,
   BarChart3,
   Box,
   Building2,
@@ -9,6 +8,7 @@ import {
   Radio,
   Shield,
   Sliders,
+  Sparkles,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -27,27 +27,57 @@ interface SidebarProps {
   onSelectSection: (section: NavSection) => void;
   liveCount: number;
   totalCount: number;
+  motionEnabled: boolean;
+  onToggleMotion: () => void;
 }
 
-const MENU_ITEMS: { id: NavSection; label: string; icon: typeof LayoutGrid }[] = [
-  { id: 'confidential', label: 'Confidential Desk', icon: Shield },
-  { id: 'bnb-market', label: 'BNB Leak Lab', icon: BarChart3 },
-  { id: 'overview', label: 'Overview', icon: LayoutGrid },
-  { id: 'execution', label: 'Execution Lab', icon: Sliders },
-  { id: 'underlying', label: 'By Stock', icon: Layers },
-  { id: 'issuers', label: 'Issuers', icon: Building2 },
-  { id: 'chains', label: 'Chains', icon: Activity },
+interface NavGroup {
+  heading: string;
+  items: {
+    id: NavSection;
+    label: string;
+    icon: typeof LayoutGrid;
+    matchIds?: NavSection[];
+  }[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    heading: 'BUY PRIVATELY',
+    items: [
+      { id: 'confidential', label: 'Private Buy', icon: Shield },
+      { id: 'bnb-market', label: 'BNB Stock Pools', icon: BarChart3 },
+    ],
+  },
+  {
+    heading: 'EXPLORE STOCKS',
+    items: [
+      { id: 'overview', label: 'All Stocks', icon: LayoutGrid },
+      { id: 'execution', label: 'Trade Calculator', icon: Sliders },
+      { id: 'underlying', label: 'Compare Stocks', icon: Layers },
+      {
+        id: 'issuers',
+        label: 'Issuers & Chains',
+        icon: Building2,
+        matchIds: ['issuers', 'chains'],
+      },
+    ],
+  },
+  {
+    heading: 'INFO',
+    items: [{ id: 'sources', label: 'Proofs & Limits', icon: FileText }],
+  },
 ];
 
-const GENERAL_ITEMS: { id: NavSection; label: string; icon: typeof FileText }[] = [
-  { id: 'sources', label: 'Sources & Notes', icon: FileText },
-];
+const FLAT_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 export function Sidebar({
   activeSection,
   onSelectSection,
   liveCount,
   totalCount,
+  motionEnabled,
+  onToggleMotion,
 }: SidebarProps) {
   return (
     <>
@@ -64,67 +94,53 @@ export function Sidebar({
             <span className="brand-wordmark">stockledger</span>
           </div>
 
-          <div className="sidebar-section">
-            <div className="sidebar-label">MENU</div>
-            {MENU_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`nav-item ${isActive ? 'active' : ''}`}
-                  onClick={() => onSelectSection(item.id)}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="sidebar-active-pill"
-                      className="nav-active-bg"
-                      transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                    />
-                  )}
-                  <Icon size={16} strokeWidth={1.8} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="sidebar-section">
-            <div className="sidebar-label">GENERAL</div>
-            {GENERAL_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`nav-item ${isActive ? 'active' : ''}`}
-                  onClick={() => onSelectSection(item.id)}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="sidebar-active-pill"
-                      className="nav-active-bg"
-                      transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                    />
-                  )}
-                  <Icon size={16} strokeWidth={1.8} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading} className="sidebar-section">
+              <div className="sidebar-label">{group.heading}</div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = item.matchIds
+                  ? item.matchIds.includes(activeSection)
+                  : activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`nav-item ${isActive ? 'active' : ''}`}
+                    onClick={() => onSelectSection(item.id)}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="sidebar-active-pill"
+                        className="nav-active-bg"
+                        transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                      />
+                    )}
+                    <Icon size={16} strokeWidth={1.8} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         <div className="sidebar-footer">
+          <button
+            type="button"
+            className="sidebar-motion-btn"
+            onClick={onToggleMotion}
+            aria-pressed={motionEnabled}
+          >
+            <Sparkles size={12} color={motionEnabled ? '#D5F654' : '#8E928E'} />
+            <span>Motion: {motionEnabled ? 'On' : 'Off'}</span>
+          </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#B7BAB5' }}>
             <Radio size={12} color="#D5F654" />
             <span>
               {liveCount}/{totalCount} live feeds
             </span>
           </div>
-          <span>RPC + DexScreener v1</span>
         </div>
       </aside>
 
@@ -139,8 +155,10 @@ export function Sidebar({
           </span>
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
-          {[...MENU_ITEMS, ...GENERAL_ITEMS].map((item) => {
-            const isActive = activeSection === item.id;
+          {FLAT_ITEMS.map((item) => {
+            const isActive = item.matchIds
+              ? item.matchIds.includes(activeSection)
+              : activeSection === item.id;
             return (
               <button
                 key={item.id}

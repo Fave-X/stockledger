@@ -10,11 +10,11 @@ Live App (works with **zero wallet**): [https://stockledger-tracker.vercel.app](
 
 ## 1. Fastest Path (No Wallet, 60 Seconds)
 
-1. Open [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app). It loads directly on **Confidential Desk** in **Judge Preview (No Wallet)** mode.
-2. Check **Live Chain Readout**: it queries Chain 97 directly for the live `NVDAb` reference price (`$141.38`), active plan count (`1`), Seller Desk status (`Funded & Ready`, holding `50,000` real wrapped `cNVDAB`), and `4 / 4 exact match` Sourcify status.
-3. Inspect the **Live 3-Step Proof** strip (Plan `#1` real BscScan receipts: Steps 1 & 2 bought shares, Step 3 silently skipped — all 3 emitted `72` receipt lines with nearly identical gas).
-4. Scroll to **Who Can Read Locked Numbers** to verify the live 3-wallet access test (`6/6 permitted · 6/6 refused`, `7/7` handles rotated on revoke).
-5. Click **BNB Leak Lab** in the left menu to see our repeatable pool census (`475` unique pools, `66.3%` tiny/inactive dust, `$3,469` median pool depth) and the multi-step copy-trade simulator that motivates hidden accumulation.
+1. Open [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app). It opens directly on **Private Buy** (ready to connect a wallet and test all 3 steps immediately, with optional Auditor & Access Test tucked under *More options*).
+2. Click **Proofs & Limits** in the left menu (or the button at the bottom of **Private Buy**). No wallet is required.
+3. Check **Live Chain Readout (Chain 97)**: it reads Chain 97 directly for the live `NVDAb` reference price (`$141.38`), active plan count (`1`), Seller Desk status (`Funded & Ready`, holding `50,000` real wrapped `cNVDAB`), and `4 / 4 exact match` Sourcify status.
+4. Inspect **Live 3-Step Proof** (Plan `#1` real BscScan receipts: Steps 1 & 2 bought shares, Step 3 silently skipped — all 3 emitted `72` receipt lines with a `12`-gas diff), **Who Can Read Locked Numbers** (`6/6 permitted · 6/6 refused`, `7/7` handles rotated), **Privacy Compute Cost vs. Network Limits**, **Verified Contracts**, and **Honest Limits**.
+5. Click **BNB Stock Pools** in the left menu to see all `10` address-pinned official BNB Chain stocks, the 5-step public vs. private cost calculator, and the expandable `475`-pool census (`66.3%` tiny/inactive dust, `$3,469` median pool depth).
 
 ---
 

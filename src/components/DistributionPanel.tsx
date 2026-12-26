@@ -5,22 +5,47 @@ interface DistributionPanelProps {
   mode: 'chain' | 'issuer';
   byChain: ChainBreakdown[];
   byIssuer: IssuerBreakdown[];
+  onSwitchMode: (mode: 'issuer' | 'chain') => void;
 }
 
-export function DistributionPanel({ mode, byChain, byIssuer }: DistributionPanelProps) {
+export function DistributionPanel({
+  mode,
+  byChain,
+  byIssuer,
+  onSwitchMode,
+}: DistributionPanelProps) {
   return (
     <div className="card">
       <div className="card-head">
         <div>
           <h2 className="card-title">
             {mode === 'chain'
-              ? 'Supply vs. Trading Volume by Chain'
-              : 'Supply vs. Trading Volume by Issuer'}
+              ? 'Supply vs. Real Trading by Blockchain'
+              : 'Supply vs. Real Trading by Issuer'}
           </h2>
           <p className="card-sub">
-            Comparing where tokenised equities are minted against where secondary trading actually
-            happens.
+            Compare where stocks were created against where people actually buy and sell them.
           </p>
+        </div>
+        <div className="dist-mode-toggle" role="tablist" aria-label="Breakdown view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'issuer'}
+            className={`dist-mode-btn ${mode === 'issuer' ? 'active' : ''}`}
+            onClick={() => onSwitchMode('issuer')}
+          >
+            By Issuer
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'chain'}
+            className={`dist-mode-btn ${mode === 'chain' ? 'active' : ''}`}
+            onClick={() => onSwitchMode('chain')}
+          >
+            By Blockchain
+          </button>
         </div>
       </div>
 

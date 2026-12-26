@@ -24,7 +24,7 @@
   </strong>
 </p>
 
-StockLedger Confidential connects real tokenised-stock pool research (**BNB Leak Lab**) directly to a live encrypted buying desk (**Confidential Desk**) built on Zama privacy math on BNB Smart Chain Testnet (Chain ID 97). It opens with a zero-wallet Judge Preview backed by real verified transactions, alongside full multi-chain stock tracking across BNB Chain, Solana, Ethereum, Gnosis, Base, and Arbitrum.
+StockLedger Confidential connects real tokenised-stock pool research (**BNB Stock Pools**) directly to a live encrypted buying desk (**Private Buy**) built on Zama privacy math on BNB Smart Chain Testnet (Chain ID 97). Zero-wallet live proofs, verified contracts, permission tests, and honest limits live under **Proofs & Limits**, alongside multi-chain exploration across **All Stocks**, **Trade Calculator**, **Compare Stocks**, and **Issuers & Chains**.
 
 ## At a glance
 
@@ -36,7 +36,7 @@ StockLedger Confidential connects real tokenised-stock pool research (**BNB Leak
 | **Contracts** | 4 Sourcify `exact_match` contracts inheriting `ZamaMultiChainConfig` (ready for Chain ID 56) |
 | **Pool census** | `475` unique deduplicated pools scanned (`872` deployments) · `66.3%` tiny/inactive dust · `$3,469` median pool |
 | **BNB flagships** | `10` address-pinned official tokens (`NVDAB`, `TSLAB`, `GOOGLB`, `AAPLB`, `SPCXB`, `NVDAon`, `TSLAon`, `AAPLon`, `GOOGLon`, `MSFTon`) |
-| **Try it** | [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app) — zero wallet required for Judge Preview |
+| **Try it** | [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app) — **Private Buy** is ready on load; zero-wallet receipts live in **Proofs & Limits** |
 | **Verification** | `forge test` (`12/12`), `npm run typecheck`, `npm run build`, live Chain 97 receipts |
 
 **Reviewing with an AI assistant?** Every claim below links directly to the source file or live receipt that enforces it; jump to [Everything StockLedger does](#everything-stockledger-does), [Under the hood](#under-the-hood), [How StockLedger meets the hackathon](#how-stockledger-meets-the-hackathon), and the [Code map](#code-map).
@@ -115,43 +115,42 @@ flowchart LR
 ## Everything StockLedger does
 
 <details>
-<summary><b>Confidential Desk</b>: Default landing view with zero-wallet Judge Preview and live Chain 97 buying desk</summary>
+<summary><b>Private Buy &amp; Proofs &amp; Limits</b>: Clean 3-step buying desk on load, zero-wallet judge proofs tucked cleanly in Info</summary>
 
-Implemented in [`src/components/ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx) and [`src/lib/confidentialDesk.ts`](src/lib/confidentialDesk.ts).
+Implemented in [`src/components/ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx), [`src/components/MethodologyView.tsx`](src/components/MethodologyView.tsx), and [`src/lib/confidentialDesk.ts`](src/lib/confidentialDesk.ts).
 
 | Surface | What it does | Code |
 |---|---|---|
-| **Judge Preview (No Wallet)** | Displays live Chain 97 oracle price, Desk readiness, Plan `#1` 3-step receipt strip, 3-wallet ACL scorecard, HCU table, and Sourcify verification with zero wallet needed | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx) |
-| **Live Practice Wallet** | Connects MetaMask/Rabby, auto-switches to Chain 97, wraps `$50K` practice dollars, launches encrypted plans, and runs buying steps in a Web Worker | [`confidentialDesk.ts`](src/lib/confidentialDesk.ts) |
-| **Private Balance Unlocker** | Requests EIP-712 wallet signature, handles clock-skew retry (`decryptWithClockSkewRetry`), and unlocks allowed balances & plan state | [`confidentialDesk.ts`](src/lib/confidentialDesk.ts) |
-| **Temporary Auditor Pass** | Grants time-limited read access to a reviewer and rotates all 7 live handles immediately on revoke | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx) |
+| **Private Buy (default landing)** | Shows Steps 1–3 and **Unlock My Private Numbers** immediately (connect wallet, `$50K` play money setup, lock secret rules, buy a slice privately, unlock balances) | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx) |
+| **More options (collapsible)** | Tucks **Temporary Auditor Pass** (timed share + revoke/rotate all 7 codes) and **Try Peeking at Demo Plan #1** out of the main flow | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx) |
+| **Proofs &amp; Limits (zero wallet)** | Live Chain 97 readout, Plan `#1` 3-step receipt strip, 3-wallet ACL scorecard (`6/6` allowed, `6/6` refused), HCU cost table, Sourcify exact match table, honest limits, and expandable live feed status | [`MethodologyView.tsx`](src/components/MethodologyView.tsx) |
 
 </details>
 
 <details>
-<summary><b>BNB Leak Lab</b>: Address-pinned BNB stocks, repeatable 475-pool census, and multi-step copy-trade simulator</summary>
+<summary><b>BNB Stock Pools</b>: Address-pinned BNB stocks, 5-step public vs. private cost calculator, and expandable 475-pool census</summary>
 
 Implemented in [`src/components/BnbMarketLeakLabView.tsx`](src/components/BnbMarketLeakLabView.tsx), [`scripts/build-pool-concentration.mjs`](scripts/build-pool-concentration.mjs), and [`data/pool-concentration.json`](data/pool-concentration.json).
 
 | Surface | What it does |
 |---|---|
-| **Pool Concentration Census** | Indexes `872` deployments into `475` unique pools (`113` BNB, `320` Solana, `42` Ethereum), showing `66.3%` tiny/inactive dust and `$3,469` median depth |
-| **BNB Flagship Table** | Lists `5` official `bStocks` (`NVDAB`, `TSLAB`, `GOOGLB`, `AAPLB`, `SPCXB`) and `5` official Ondo BSC tokens (`NVDAon`, `TSLAon`, `AAPLon`, `GOOGLon`, `MSFTon`), pinned by contract address |
-| **Copy-Trade Leak Simulator** | Models bounded price drag (`1 - (1 - impact) / (1 + drift)`) when orders split across thin public pools vs. hiding progress on Confidential Desk |
+| **Official BNB Chain Stocks** | Lists `5` official `bStocks` (`NVDAB`, `TSLAB`, `GOOGLB`, `AAPLB`, `SPCXB`) and `5` official Ondo BSC tokens (`NVDAon`, `TSLAon`, `AAPLon`, `GOOGLon`, `MSFTon`), pinned by contract address |
+| **5-Step Cost Calculator** | Compares `1 Big Public Buy`, `5 Public Steps` (where copycats react after Step 1), and keeping steps hidden on **Private Buy** |
+| **More details (collapsible)** | Tucks the `475`-pool size breakdown (`872` deployments, `66.3%` tiny/inactive dust, `$3,469` median depth) and chain comparison table |
 
 </details>
 
 <details>
-<summary><b>Compare Other Chains & Multi-Issuer Explorer</b>: Overview, Execution Lab, By Stock, Issuers, Chains, Sources</summary>
+<summary><b>Explore Stocks</b>: All Stocks, Trade Calculator, Compare Stocks, and Issuers &amp; Chains</summary>
 
-Implemented in [`src/App.tsx`](src/App.tsx), [`src/components/ExecutionLabView.tsx`](src/components/ExecutionLabView.tsx), [`src/components/LedgerTable.tsx`](src/components/LedgerTable.tsx), and [`src/components/TokenDossierDrawer.tsx`](src/components/TokenDossierDrawer.tsx).
+Implemented in [`src/App.tsx`](src/App.tsx), [`src/components/ExecutionLabView.tsx`](src/components/ExecutionLabView.tsx), [`src/components/DistributionPanel.tsx`](src/components/DistributionPanel.tsx), [`src/components/LedgerTable.tsx`](src/components/LedgerTable.tsx), and [`src/components/TokenDossierDrawer.tsx`](src/components/TokenDossierDrawer.tsx).
 
 | View | Purpose |
 |---|---|
-| **Overview & Live Tape** | Supply, 24h DEX volume, liquidity, idle/gated share, scrolling tape, trajectory chart, and turnover matrix |
-| **Execution Lab** | Cross-venue `$5K–$1M` slippage simulator and HHI liquidity fragmentation index |
-| **By Stock / Issuers / Chains** | Compares sibling deployments across xStocks, Backed, Ondo, Dinari, bStocks, and PreStocks on 6 chains |
-| **Ledger Table & Dossier** | Global `/` search, regime filters, CSV export, and Markdown research brief copy |
+| **All Stocks** | Search and browse every tokenised stock across 6 chains with live tape, supply vs. volume chart, CSV export, and Markdown brief copy |
+| **Trade Calculator** | Cross-venue `$5K–$1M` price-impact simulator and fragmentation score |
+| **Compare Stocks** | Side-by-side comparison of every version of the same stock across chains and issuers |
+| **Issuers &amp; Chains** | Combined view with an inline `By Issuer` / `By Blockchain` toggle comparing supply against real trading |
 
 </details>
 

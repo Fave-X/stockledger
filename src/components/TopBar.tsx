@@ -1,7 +1,6 @@
-import { Bell, Calendar, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { OverviewSummary } from '../../shared/types.ts';
-import { formatRelativeTime } from '../utils/format.ts';
 import type { NavSection } from './Sidebar.tsx';
 
 interface TopBarProps {
@@ -13,32 +12,37 @@ interface TopBarProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onRefresh: () => void;
-  motionEnabled: boolean;
-  onToggleMotion: () => void;
 }
 
 const SECTION_TITLES: Record<NavSection, string> = {
-  confidential: 'Confidential Desk',
-  'bnb-market': 'BNB Market & Leak Lab',
-  overview: 'Overview',
-  execution: 'Execution Lab',
-  underlying: 'By Underlying Stock',
-  issuers: 'Issuers & Transfer Models',
-  chains: 'Chains & Settlement Ledgers',
-  sources: 'Sources & Methodology',
+  confidential: 'Private Buy',
+  'bnb-market': 'BNB Stock Pools',
+  overview: 'All Stocks',
+  execution: 'Trade Calculator',
+  underlying: 'Compare Stocks',
+  issuers: 'Issuers & Chains',
+  chains: 'Issuers & Chains',
+  sources: 'Proofs & Limits',
+};
+
+const SECTION_SUBTITLES: Record<NavSection, string> = {
+  confidential: 'Buy practice Nvidia shares in hidden steps using free play money.',
+  'bnb-market': 'Check real BNB stock pool sizes and test what public buying costs.',
+  overview: 'Search and browse every tokenised stock across all blockchains.',
+  execution: 'Compare price impact for any trade size from $5K to $1M across chains.',
+  underlying: 'See every version of the same stock side-by-side across chains and issuers.',
+  issuers: 'See which companies and blockchains hold the most stock supply and real trading.',
+  chains: 'See which companies and blockchains hold the most stock supply and real trading.',
+  sources: 'Live BNB practice receipts, verified contracts, permission tests, honest limits, and data sources.',
 };
 
 export function TopBar({
   activeSection,
   onSelectSection,
-  summary,
-  lastUpdated,
   loading,
   searchQuery,
   onSearchChange,
   onRefresh,
-  motionEnabled,
-  onToggleMotion,
 }: TopBarProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -57,30 +61,11 @@ export function TopBar({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  let dotClass = 'live-dot snapshot';
-  let statusText = 'Syncing tokenised stock universe...';
-  if (summary) {
-    const synced = lastUpdated ? `synced ${formatRelativeTime(lastUpdated)}` : 'ready';
-    if (summary.liveCount === summary.totalDeployments) {
-      dotClass = 'live-dot';
-      statusText = `${summary.uniqueUnderlyings} stocks · ${summary.totalDeployments} deployments · ${summary.activeChains} chains · ${synced}`;
-    } else if (summary.liveCount > 0 || summary.partialCount > 0) {
-      dotClass = 'live-dot partial';
-      statusText = `${summary.uniqueUnderlyings} stocks · ${summary.liveCount + summary.partialCount}/${summary.totalDeployments} live RPC/DEX · ${synced}`;
-    } else {
-      dotClass = 'live-dot';
-      statusText = `${summary.uniqueUnderlyings} stocks · ${summary.totalDeployments} deployments · snapshot baseline · ${synced}`;
-    }
-  }
-
   return (
     <header className="header-bar">
       <div className="header-left">
         <h1 className="header-title">{SECTION_TITLES[activeSection]}</h1>
-        <div className="header-status">
-          <span className={dotClass} />
-          <span>{statusText}</span>
-        </div>
+        <p className="header-status header-subtitle">{SECTION_SUBTITLES[activeSection]}</p>
       </div>
 
       <div className="header-controls">
@@ -89,7 +74,7 @@ export function TopBar({
           <input
             ref={searchInputRef}
             type="search"
-            placeholder="Search Microsoft, MSFT, NVDA..."
+            placeholder="Search Nvidia, Apple, Microsoft..."
             value={searchQuery}
             onChange={(e) => {
               onSearchChange(e.target.value);
@@ -103,41 +88,11 @@ export function TopBar({
 
         <button
           type="button"
-          className={`motion-toggle-btn ${motionEnabled ? 'on' : ''}`}
-          onClick={onToggleMotion}
-          title="Toggle dashboard animations"
-        >
-          <Sparkles size={13} color={motionEnabled ? '#D5F654' : undefined} />
-          <span>Motion: {motionEnabled ? 'On' : 'Off'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="header-pill-btn"
-          onClick={() => onSelectSection('sources')}
-          title="View live RPC and DexScreener feed details"
-        >
-          <Calendar size={14} />
-          <span>24h DEX · Live RPC</span>
-        </button>
-
-        <button
-          type="button"
-          className="header-icon-btn"
-          onClick={() => onSelectSection('sources')}
-          aria-label="Adapter health"
-          title="Adapter health & alerts"
-        >
-          <Bell size={15} />
-        </button>
-
-        <button
-          type="button"
           className="cta-obsidian"
           onClick={onRefresh}
           disabled={loading}
         >
-          <span>{loading ? 'Syncing...' : 'Refresh feeds'}</span>
+          <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
           <span className="cta-lime-badge">
             <RefreshCw size={13} strokeWidth={2.4} className={loading ? 'spin' : ''} />
           </span>

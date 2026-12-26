@@ -46,7 +46,9 @@ export function App() {
   }, [loadData]);
 
   const isStandaloneSection =
-    activeSection === 'confidential' || activeSection === 'bnb-market';
+    activeSection === 'confidential' ||
+    activeSection === 'bnb-market' ||
+    activeSection === 'sources';
 
   return (
     <MotionConfig reducedMotion={motionEnabled ? 'never' : 'always'}>
@@ -58,6 +60,8 @@ export function App() {
             overview ? overview.summary.liveCount + overview.summary.partialCount : 0
           }
           totalCount={overview?.summary.totalDeployments ?? 20}
+          motionEnabled={motionEnabled}
+          onToggleMotion={() => setMotionEnabled((v) => !v)}
         />
 
         <main className="workspace">
@@ -70,8 +74,6 @@ export function App() {
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             onRefresh={() => void loadData(true)}
-            motionEnabled={motionEnabled}
-            onToggleMotion={() => setMotionEnabled((v) => !v)}
           />
 
           {error && !isStandaloneSection && (
@@ -194,6 +196,7 @@ export function App() {
                   mode="issuer"
                   byChain={overview.byChain}
                   byIssuer={overview.byIssuer}
+                  onSwitchMode={(m) => setActiveSection(m === 'issuer' ? 'issuers' : 'chains')}
                 />
               </motion.div>
             )}
@@ -210,6 +213,7 @@ export function App() {
                   mode="chain"
                   byChain={overview.byChain}
                   byIssuer={overview.byIssuer}
+                  onSwitchMode={(m) => setActiveSection(m === 'issuer' ? 'issuers' : 'chains')}
                 />
               </motion.div>
             )}

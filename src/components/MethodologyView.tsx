@@ -1,13 +1,46 @@
-import { useEffect, useState } from 'react';
+import { AlertTriangle, ChevronDown, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PublicClient } from 'viem';
 import { UPCOMING_VENUES } from '../../shared/registry.ts';
 import type { AdapterHealthResponse } from '../../shared/types.ts';
 import { fetchAdapterHealth } from '../api/client.ts';
+import {
+  CONTRACTS,
+  VERIFIED_LIVE_EVIDENCE,
+  bscScanAddressUrl,
+  bscScanTxUrl,
+  createReadOnlyPublicClient,
+  readLiveChainSnapshot,
+  shortHex,
+  type LiveChainSnapshot,
+} from '../lib/confidentialDesk.ts';
 
 export function MethodologyView() {
   const [health, setHealth] = useState<AdapterHealthResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [healthLoading, setHealthLoading] = useState(true);
+  const [snapshot, setSnapshot] = useState<LiveChainSnapshot | null>(null);
+  const [chainLoading, setChainLoading] = useState(true);
+  const [chainError, setChainError] = useState(false);
+  const publicClientRef = useRef<PublicClient | null>(null);
+
+  const refreshChain = useCallback(async () => {
+    setChainLoading(true);
+    setChainError(false);
+    try {
+      if (!publicClientRef.current) {
+        publicClientRef.current = createReadOnlyPublicClient();
+      }
+      const data = await readLiveChainSnapshot(publicClientRef.current);
+      setSnapshot(data);
+    } catch {
+      setChainError(true);
+    } finally {
+      setChainLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
+    void refreshChain();
     let active = true;
     fetchAdapterHealth()
       .then((res) => {
@@ -17,132 +50,494 @@ export function MethodologyView() {
         // Handled via null state
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setHealthLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshChain]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <section className="card">
-        <div className="card-head">
-          <div>
-            <h2 className="card-title">Live Data Adapters &amp; RPC Status</h2>
-            <p className="card-sub">
-              v1 queries free public EVM/Solana RPC nodes for on-chain totalSupply and DexScreener
-              for live DEX pool liquidity and 24h volume.
-            </p>
+    <div className="cd-root">
+      {/* 1. Live Chain 97 Readout */}
+      <section className="cd-hero cd-hero-compact" aria-labelledby="pl-readout-title">
+        <div className="cd-hero-copy">
+          <div className="cd-eyebrow">
+            <ShieldCheck size={13} />
+            <span>No Wallet Needed · Verified BNB Practice Receipts</span>
           </div>
-          {health && (
-            <span
-              className={`pill ${health.overall === 'healthy' ? 'pill-active' : 'pill-thin'}`}
-            >
-              <span className="pill-dot" />
-              {health.overall === 'healthy' ? 'All Adapters Online' : 'Partial / Snapshot Fallback'}
-            </span>
-          )}
+          <h2 id="pl-readout-title" className="cd-hero-title">
+            Proof that the privacy desk works on-chain — and what stays public.
+          </h2>
+          <p className="cd-hero-sub">
+            All technical receipts, contract checks, permission tests, compute costs, honest
+            limitations, and data sources live here so the working screens stay clean.
+          </p>
         </div>
 
-        {loading ? (
-          <div style={{ fontSize: 13, color: '#6B6E6A' }}>Probing RPC and DEX endpoints...</div>
-        ) : !health ? (
-          <div style={{ fontSize: 13, color: '#DC2626' }}>
-            Could not reach backend health endpoint.
+        <div className="cd-telemetry">
+          <div className="cd-telemetry-head">
+            <span className="cd-telemetry-title">Live Chain Readout (Chain 97)</span>
+            <button
+              type="button"
+              className="cd-mini-btn"
+              onClick={() => void refreshChain()}
+              disabled={chainLoading}
+            >
+              <RefreshCw size={12} className={chainLoading ? 'spin' : ''} />
+              <span>Refresh</span>
+            </button>
           </div>
-        ) : (
-          <div className="table-scroll">
-            <table className="crate-table">
+
+          {chainError ? (
+            <div className="cd-inline-warn">
+              <AlertTriangle size={14} />
+              <span>Showing verified saved snapshot (live check timed out).</span>
+            </div>
+          ) : null}
+
+          <div className="cd-telemetry-grid">
+            <div className="cd-stat">
+              <span className="cd-stat-label">Nvidia reference price</span>
+              <strong className="cd-stat-val tabular">
+                ${snapshot?.oraclePriceFormatted ?? VERIFIED_LIVE_EVIDENCE.oraclePriceFormatted}
+              </strong>
+              <span className="cd-stat-note">Practice price board</span>
+            </div>
+            <div className="cd-stat">
+              <span className="cd-stat-label">Active buying plans</span>
+              <strong className="cd-stat-val tabular">{snapshot?.totalPlans ?? 1}</strong>
+              <span className="cd-stat-note">Live on Chain 97</span>
+            </div>
+            <div className="cd-stat">
+              <span className="cd-stat-label">Seller Desk wallet</span>
+              <strong className="cd-stat-val cd-ok">
+                {snapshot?.deskOperatorReady ?? true ? 'Funded & Ready' : 'Not Approved'}
+              </strong>
+              <span className="cd-stat-note">50,000 wrapped cNVDAB</span>
+            </div>
+            <div className="cd-stat">
+              <span className="cd-stat-label">Verified contracts</span>
+              <strong className="cd-stat-val cd-ok">4 / 4 exact match</strong>
+              <span className="cd-stat-note">Sourcify verified</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Live 3-Step Proof */}
+      <section className="card cd-section" aria-labelledby="pl-proof-title">
+        <div className="cd-section-head">
+          <div>
+            <h3 id="pl-proof-title" className="cd-card-title">
+              Live 3-Step Proof — Real BNB Practice Receipts (Plan #1)
+            </h3>
+            <p className="cd-card-sub">
+              Hidden rules: <strong>{VERIFIED_LIVE_EVIDENCE.decryptedSummary.targetBudget}</strong>{' '}
+              total budget · <strong>{VERIFIED_LIVE_EVIDENCE.decryptedSummary.perClipCap}</strong>{' '}
+              max per step · <strong>{VERIFIED_LIVE_EVIDENCE.decryptedSummary.maxDrift}</strong> max
+              price rise. Public watchers see nearly identical fees and identical receipt lines for
+              both buys and the silent skip.
+            </p>
+          </div>
+          <a
+            href={bscScanAddressUrl(CONTRACTS.ACCUMULATION_VAULT)}
+            target="_blank"
+            rel="noreferrer"
+            className="cd-ext-link"
+          >
+            <span>Open Vault on BscScan</span>
+            <ExternalLink size={13} />
+          </a>
+        </div>
+
+        <div className="cd-clips-grid">
+          {VERIFIED_LIVE_EVIDENCE.clips.map((clip) => (
+            <div key={clip.txHash} className={`cd-clip-card ${clip.outcomeTone}`}>
+              <div className="cd-clip-top">
+                <span className="cd-clip-badge">{clip.label}</span>
+                <span className={`cd-outcome-pill ${clip.outcomeTone}`}>
+                  {clip.outcomeTone === 'fill' ? 'Hidden: Bought' : 'Hidden: Skipped ($0)'}
+                </span>
+              </div>
+              <div className="cd-clip-metrics">
+                <div>
+                  <span className="cd-metric-k">Public fee</span>
+                  <strong className="cd-metric-v tabular">{clip.gasUsed} gas</strong>
+                </div>
+                <div>
+                  <span className="cd-metric-k">Receipt lines</span>
+                  <strong className="cd-metric-v tabular">{clip.logCount} logs</strong>
+                </div>
+                <div>
+                  <span className="cd-metric-k">Block</span>
+                  <strong className="cd-metric-v tabular mono">{clip.blockNumber}</strong>
+                </div>
+              </div>
+              <a
+                href={bscScanTxUrl(clip.txHash)}
+                target="_blank"
+                rel="noreferrer"
+                className="cd-tx-link mono"
+              >
+                <span>{shortHex(clip.txHash, 10, 6)}</span>
+                <ExternalLink size={12} />
+              </a>
+            </div>
+          ))}
+        </div>
+
+        <div className="cd-proof-summary">
+          <div>
+            <span>Step 2 vs. Step 3 fee gap:</span>{' '}
+            <strong className="tabular">12 gas (0.0007%)</strong>
+          </div>
+          <div>
+            <span>Unlocked total spent:</span>{' '}
+            <strong className="tabular">
+              {VERIFIED_LIVE_EVIDENCE.decryptedSummary.reportedSpend} /{' '}
+              {VERIFIED_LIVE_EVIDENCE.decryptedSummary.targetBudget}
+            </strong>
+          </div>
+          <div>
+            <span>Buyer private stock:</span>{' '}
+            <strong className="tabular">
+              {VERIFIED_LIVE_EVIDENCE.decryptedSummary.buyerCNvdab} cNVDAB
+            </strong>
+          </div>
+          <div>
+            <span>Buyer private dollars:</span>{' '}
+            <strong className="tabular">
+              {VERIFIED_LIVE_EVIDENCE.decryptedSummary.buyerCUsdc} cUSDCMock
+            </strong>
+          </div>
+        </div>
+      </section>
+
+      {/* 3 & 4. Permission Matrix + HCU Compute Cost */}
+      <section className="cd-evidence-grid" aria-label="Permission tests and compute cost">
+        <div className="card cd-section">
+          <div className="cd-section-head">
+            <div>
+              <h3 className="cd-card-title">Who Can Read Locked Numbers</h3>
+              <p className="cd-card-sub">
+                Live 3-wallet test on Plan #1:{' '}
+                <strong>
+                  {VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.permittedCount}/
+                  {VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.permittedTotal} permitted
+                </strong>{' '}
+                ·{' '}
+                <strong>
+                  {VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.refusedCount}/
+                  {VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.refusedTotal} refused
+                </strong>{' '}
+                · {VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.rotatedHandleCount}/7 codes rotated.
+              </p>
+            </div>
+          </div>
+          <div className="cd-table-wrap">
+            <table className="cd-table">
               <thead>
                 <tr>
-                  <th>Adapter</th>
-                  <th>Type</th>
-                  <th>Endpoint</th>
-                  <th>Status</th>
-                  <th className="num-col">Latency</th>
-                  <th>Detail</th>
+                  <th>Role &amp; Wallet</th>
+                  <th>Result</th>
+                  <th>Live Chain Proof</th>
                 </tr>
               </thead>
               <tbody>
-                {health.adapters.map((a) => (
-                  <tr key={a.id} style={{ cursor: 'default' }}>
-                    <td>
-                      <strong>{a.name}</strong>
+                <tr>
+                  <td className="cd-wallet-nowrap">
+                    Plan Owner ({shortHex(VERIFIED_LIVE_EVIDENCE.buyerAddress, 6, 4)})
+                  </td>
+                  <td>
+                    <span className="cd-pill-ok">2/2 Allowed</span>
+                  </td>
+                  <td>Unlocked rotated budget ($25,000) &amp; spend ($20,000) after revoke</td>
+                </tr>
+                <tr>
+                  <td className="cd-wallet-nowrap">
+                    Auditor ({shortHex(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.auditorAddress, 6, 4)})
+                  </td>
+                  <td>
+                    <span className="cd-pill-ok">4/4 Granted</span>
+                  </td>
+                  <td>
+                    <a
+                      href={bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.grantAuditorTx)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="cd-tx-link mono"
+                    >
+                      grantAuditor ({shortHex(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.grantAuditorTx, 8, 4)})
+                      <ExternalLink size={11} />
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="cd-wallet-nowrap">Revoked Auditor</td>
+                  <td>
+                    <span className="cd-pill-block">3/3 Blocked</span>
+                  </td>
+                  <td>
+                    <a
+                      href={bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.revokeAuditorTx)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="cd-tx-link mono"
+                    >
+                      revokeAuditor ({shortHex(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.revokeAuditorTx, 8, 4)})
+                      <ExternalLink size={11} />
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="cd-wallet-nowrap">
+                    Stranger ({shortHex(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.strangerAddress, 6, 4)})
+                  </td>
+                  <td>
+                    <span className="cd-pill-block">3/3 Blocked</span>
+                  </td>
+                  <td>
+                    Refused live: <code>{VERIFIED_LIVE_EVIDENCE.strangerRefusal.errorName}</code>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="card cd-section">
+          <h3 className="cd-card-title">Privacy Compute Cost vs. Network Limits</h3>
+          <p className="cd-card-sub">
+            Every action stays well below Zama’s 20,000,000 total / 5,000,000 depth caps. Filled
+            and skipped steps match identically.
+          </p>
+          <div className="cd-table-wrap">
+            <table className="cd-table">
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th style={{ textAlign: 'right' }}>Total Cost</th>
+                  <th style={{ textAlign: 'right' }}>Chain Depth</th>
+                </tr>
+              </thead>
+              <tbody>
+                {VERIFIED_LIVE_EVIDENCE.foundry.hcu.map((row) => (
+                  <tr key={row.action}>
+                    <td>{row.action}</td>
+                    <td className="tabular cd-wallet-nowrap" style={{ textAlign: 'right' }}>
+                      {row.global.toLocaleString('en-US')}
                     </td>
-                    <td>{a.kind}</td>
-                    <td className="mono" style={{ fontSize: 12 }}>
-                      {a.endpoint}
+                    <td className="tabular cd-wallet-nowrap" style={{ textAlign: 'right' }}>
+                      {row.depth.toLocaleString('en-US')}
                     </td>
-                    <td>
-                      <span
-                        className={`pill ${a.status === 'ok' ? 'pill-active' : 'pill-dormant'}`}
-                      >
-                        <span className="pill-dot" />
-                        {a.status}
-                      </span>
-                    </td>
-                    <td className="num-col">{a.latencyMs !== null ? `${a.latencyMs} ms` : '—'}</td>
-                    <td style={{ color: '#6B6E6A' }}>{a.detail}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
+        </div>
       </section>
 
-      <div className="row-analytics" style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <section className="card">
-          <h2 className="card-title">Investigative Framework (Why Supply Alone Misleads)</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-            <div>
-              <strong>1. Issued Supply (Market Cap):</strong> Measures how many tokenised shares
-              have been minted on-chain (`totalSupply × price`). High supply on Ethereum or
-              Arbitrum often reflects treasury custody rather than active trading.
-            </div>
-            <div>
-              <strong>2. 24h Trading Volume &amp; Turnover:</strong> `Volume / Issued Supply`
-              reveals whether holders actually trade the asset. A token with $50M supply and $50K
-              daily volume (0.1% turnover) is mostly sitting in wallets.
-            </div>
-            <div>
-              <strong>3. DEX Liquidity &amp; $50k Slippage Proxy:</strong> Even if volume spikes,
-              shallow AMM pools cause steep price impact. We estimate slippage for a $50K trade
-              against the deepest public pool.
-            </div>
-            <div>
-              <strong>4. Transfer Restrictions (Permissionless vs. KYC-Gated):</strong> Issuers
-              like Dinari enforce wallet whitelisting, so zero AMM liquidity does not mean zero
-              demand — it means settlement happens on private/OTC rails rather than public DEXs.
-            </div>
+      {/* 5. Verified Contracts & Honest Limits */}
+      <section className="cd-evidence-grid" aria-label="Verified contracts and honest limits">
+        <div className="card cd-section">
+          <h3 className="cd-card-title">Verified Contracts (Sourcify Exact Match)</h3>
+          <div className="cd-table-wrap">
+            <table className="cd-table">
+              <thead>
+                <tr>
+                  <th>Contract</th>
+                  <th>Address</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {VERIFIED_LIVE_EVIDENCE.sourcify.map((item) => (
+                  <tr key={item.address}>
+                    <td>{item.name}</td>
+                    <td>
+                      <a
+                        href={bscScanAddressUrl(item.address)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="cd-tx-link mono"
+                      >
+                        {shortHex(item.address, 6, 4)} <ExternalLink size={11} />
+                      </a>
+                    </td>
+                    <td>
+                      <span className="cd-pill-ok">Exact match</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </section>
+        </div>
 
-        <section className="card">
-          <h2 className="card-title">Institutional Pipeline &amp; Known Gaps</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-            {UPCOMING_VENUES.map((v) => (
-              <div key={v.name} className="diagnostic-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <strong>{v.name}</strong>
-                  <span className="pill pill-quiet">
-                    <span className="pill-dot" />
-                    {v.status}
-                  </span>
-                </div>
-                <div style={{ color: '#6B6E6A', marginTop: 4 }}>{v.ledger}</div>
-                <div style={{ marginTop: 4 }}>{v.significance}</div>
+        <div className="card cd-section">
+          <h3 className="cd-card-title">Honest Limits &amp; What Stays Public</h3>
+          <ul className="cd-limits-list">
+            <li>
+              <strong>Visible publicly:</strong> Wallet address, stock name, timestamp, and public
+              fee/receipt count. We never claim invisible wallets.
+            </li>
+            <li>
+              <strong>Wrap &amp; unwrap boundary:</strong> Moving regular tokens into or out of
+              private wrappers shows the amount once publicly. Privacy protects balances and steps
+              inside pre-locked accounts.
+            </li>
+            <li>
+              <strong>Real BNB stock dividends &amp; splits:</strong> Official BNB bStocks use a
+              growing share multiplier, so a real-money launch needs a multiplier-aware wrapper
+              (this practice desk uses clean 6-decimal practice stock).
+            </li>
+            <li>
+              <strong>Testnet practice setup:</strong> Price board and Desk seller inventory are
+              practice mocks synced from StockLedger feeds. Real-money launch replaces them with
+              live automated price feeds.
+            </li>
+            <li>
+              <strong>Underlying issuer freeze risk:</strong> Private wrappers still inherit freeze
+              rules from the underlying issuer (for example, Circle froze ~$12.6M inside a pooled
+              private USDC contract in May 2026 under court order).
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      {/* Tucked Data Sources & Methodology */}
+      <details className="cd-more-details">
+        <summary className="cd-more-summary">
+          <span>Live Data Sources &amp; Endpoint Status</span>
+          <ChevronDown size={16} className="cd-more-chevron" />
+        </summary>
+        <div className="cd-more-body">
+          <section className="cd-more-card">
+            <div className="card-head">
+              <div>
+                <h3 className="card-title">Live Data Feeds</h3>
+                <p className="card-sub">
+                  StockLedger pulls live stock supply from public blockchains and pool prices from
+                  DexScreener with zero API keys.
+                </p>
               </div>
-            ))}
-            <div style={{ color: '#6B6E6A' }}>
-              <strong>Known v1 gaps:</strong> Public RPCs give exact circulating supply without API
-              keys, but holder distribution (top-10 wallet concentration) and peer-to-peer transfer
-              velocity require indexed archive queries (planned for v2).
+              {health && (
+                <span
+                  className={`pill ${health.overall === 'healthy' ? 'pill-active' : 'pill-thin'}`}
+                >
+                  <span className="pill-dot" />
+                  {health.overall === 'healthy' ? 'All Feeds Online' : 'Partial Fallback'}
+                </span>
+              )}
             </div>
+
+            {healthLoading ? (
+              <div style={{ fontSize: 13, color: '#6B6E6A' }}>Checking live data feeds...</div>
+            ) : !health ? (
+              <div style={{ fontSize: 13, color: '#DC2626' }}>
+                Could not reach live feed health check.
+              </div>
+            ) : (
+              <div className="table-scroll">
+                <table className="crate-table">
+                  <thead>
+                    <tr>
+                      <th>Feed</th>
+                      <th>Type</th>
+                      <th>Endpoint</th>
+                      <th>Status</th>
+                      <th className="num-col">Speed</th>
+                      <th>Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {health.adapters.map((a) => (
+                      <tr key={a.id} style={{ cursor: 'default' }}>
+                        <td>
+                          <strong>{a.name}</strong>
+                        </td>
+                        <td>{a.kind}</td>
+                        <td className="mono" style={{ fontSize: 12 }}>
+                          {a.endpoint}
+                        </td>
+                        <td>
+                          <span
+                            className={`pill ${a.status === 'ok' ? 'pill-active' : 'pill-dormant'}`}
+                          >
+                            <span className="pill-dot" />
+                            {a.status}
+                          </span>
+                        </td>
+                        <td className="num-col">
+                          {a.latencyMs !== null ? `${a.latencyMs} ms` : '—'}
+                        </td>
+                        <td style={{ color: '#6B6E6A' }}>{a.detail}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      </details>
+
+      <details className="cd-more-details">
+        <summary className="cd-more-summary">
+          <span>How Our Stock Metrics Work &amp; Upcoming Venues</span>
+          <ChevronDown size={16} className="cd-more-chevron" />
+        </summary>
+        <div className="cd-more-body">
+          <div className="row-analytics" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <section className="cd-more-card">
+              <h3 className="card-title">Why Supply Alone Misleads</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+                <div>
+                  <strong>1. Issued Supply:</strong> Total minted shares multiplied by price. High
+                  supply often just sits idle in treasury wallets.
+                </div>
+                <div>
+                  <strong>2. Daily Trading Volume:</strong> Shows whether people actually buy and
+                  sell the token each day.
+                </div>
+                <div>
+                  <strong>3. Pool Depth &amp; Price Impact:</strong> Small trading pots move sharply
+                  when someone buys a large amount.
+                </div>
+                <div>
+                  <strong>4. Trading Restrictions:</strong> Some issuers only let approved wallets
+                  trade, so zero public pool trading does not always mean zero demand.
+                </div>
+              </div>
+            </section>
+
+            <section className="cd-more-card">
+              <h3 className="card-title">Upcoming Venues &amp; Current Gaps</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+                {UPCOMING_VENUES.map((v) => (
+                  <div key={v.name} className="diagnostic-box">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <strong>{v.name}</strong>
+                      <span className="pill pill-quiet">
+                        <span className="pill-dot" />
+                        {v.status}
+                      </span>
+                    </div>
+                    <div style={{ color: '#6B6E6A', marginTop: 4 }}>{v.ledger}</div>
+                    <div style={{ marginTop: 4 }}>{v.significance}</div>
+                  </div>
+                ))}
+                <div style={{ color: '#6B6E6A' }}>
+                  <strong>Known gap:</strong> Top-10 holder breakdowns require paid archive data and
+                  are not included yet.
+                </div>
+              </div>
+            </section>
           </div>
-        </section>
-      </div>
+        </div>
+      </details>
     </div>
   );
 }
