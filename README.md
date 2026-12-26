@@ -24,7 +24,7 @@
   </strong>
 </p>
 
-StockLedger Confidential connects real tokenised-stock pool research (**BNB Stock Pools**) directly to a live encrypted buying desk (**Private Buy**) built on Zama privacy math on BNB Smart Chain Testnet (Chain ID 97). Zero-wallet live proofs, verified contracts, permission tests, and honest limits live under **Proofs & Limits**, alongside multi-chain exploration across **All Stocks**, **Trade Calculator**, **Compare Stocks**, and **Issuers & Chains**.
+In our scan of `475` unique tokenised stock pools, `66.3%` sit tiny or inactive and the median pool holds just **`$3,469`**. Free private submission routes hide a single swap only until it lands — leaving multi-step buyers exposed to copy-traders. **StockLedger Confidential** connects real BNB pool-depth research (**BNB Stock Pools**) directly to an encrypted multi-step buying desk (**Private Buy**) powered by Zama privacy math on BNB Smart Chain Testnet (Chain ID 97), with zero-wallet receipts, verified contracts, and honest limits tucked cleanly under **Proofs & Limits**.
 
 ## At a glance
 
@@ -41,6 +41,12 @@ StockLedger Confidential connects real tokenised-stock pool research (**BNB Stoc
 
 **Reviewing with an AI assistant?** Every claim below links directly to the source file or live receipt that enforces it; jump to [Everything StockLedger does](#everything-stockledger-does), [Under the hood](#under-the-hood), [How StockLedger meets the hackathon](#how-stockledger-meets-the-hackathon), and the [Code map](#code-map).
 
+<p align="center">
+  <a href="https://stockledger-tracker.vercel.app">
+    <img alt="StockLedger Confidential — Private Buy live screen" src=".github/assets/screen-private-buy.png" width="100%" />
+  </a>
+</p>
+
 ## The problem
 
 Tokenised stocks often look large by total minted supply, yet most trading pools holding them are small:
@@ -55,8 +61,8 @@ Tokenised stocks often look large by total minted supply, yet most trading pools
 
 StockLedger pairs two connected halves:
 
-1. **BNB Leak Lab (why you must split):** Measures real BNB Chain `bStocks` and Ondo BSC pool depth (pinned strictly by exact contract address to block fake copycat tokens), exposes pool concentration, and simulates multi-step copy-trade drag.
-2. **Confidential Desk (how you execute privately):** Lets a buyer lock a hidden total budget, per-step cap, and price-drift rule in the browser using `@zama-fhe/sdk`. Each buying step settles against a separate pre-funded seller `Desk` wallet holding real wrapped `cNVDAB`, using the exact same public fee and receipt-line count whether the step buys shares or quietly skips.
+1. **BNB Stock Pools (why you must split):** Measures real BNB Chain `bStocks` and Ondo BSC pool depth (pinned strictly by exact contract address to block fake copycat tokens), exposes pool concentration, and simulates 5-step public vs. private buying costs.
+2. **Private Buy (how you execute privately):** Lets a buyer lock a hidden total budget, per-step cap, and price-drift rule in the browser using `@zama-fhe/sdk`. Each buying step settles against a separate pre-funded seller `Desk` wallet holding real wrapped `cNVDAB`, using the exact same public fee and receipt-line count whether the step buys shares or quietly skips.
 
 ### Worked example: Plan `#1` on BNB Practice Network (`NVDAB`)
 
@@ -73,6 +79,12 @@ A buyer pre-locks `$100,000` in Zama's official `cUSDCMock` and sets three hidde
 | Step 3 | `$10,000` | **Silent zero-fill** (would exceed `$25K`) | `1,733,409` | `72` | [`0xc8157d...b2091`](https://testnet.bscscan.com/tx/0xc8157d097efd46f772a413cad8a158fc3ba4ee2391c0960783f21d4e696b2091) |
 
 Step 2 (buy) and Step 3 (silent skip) differ by **`12` gas (`0.0007%`)** and emit the exact same **`72` receipt lines**. When unlocked by the owner, the buyer holds `$80,000` `cUSDCMock`, `1,141.462724` `cNVDAB`, and `$20,000` spent.
+
+<p align="center">
+  <a href="https://stockledger-tracker.vercel.app">
+    <img alt="StockLedger Confidential — Live 3-Step Proof, 3-wallet permission matrix, and compute cost table" src=".github/assets/screen-proofs.png" width="100%" />
+  </a>
+</p>
 
 ## How it works
 
@@ -186,20 +198,41 @@ Shared aggregator in [`server/services/aggregator.ts`](server/services/aggregato
 
 ## How StockLedger meets the hackathon
 
-Built for the **BNB Chain Privacy Hackathon — Zama: Confidential Onchain Finance** track:
+Built for the **BNB Chain Privacy Hackathon — Zama: Confidential Onchain Finance** track (`$10,000 cUSDT` pool).
 
-| Criterion | How StockLedger Answers It | Proof |
+### Official Zama 5-Criterion Rubric Mapping
+
+| Zama Rubric Criterion | How StockLedger Answers It | Proof |
 |---|---|---|
-| **Essential privacy (breaks if public)** | Multi-step stock accumulation in shallow pools leaks growing balances even when using private submission routes | [`THREAT-MODEL.md`](THREAT-MODEL.md), [`BnbMarketLeakLabView.tsx`](src/components/BnbMarketLeakLabView.tsx) |
-| **Ecosystem alignment** | Complements BNB Chain **CAS20** (launched Dec 9, 2026), the **BNB Chain Privacy Whitepaper** (Dec 14, 2026, noting visible atomic swaps need front-running protection), and **Zama Season 6** (Dec 15, 2026, confidential tokenised stocks & RWAs alongside stablecoin/treasury rails) | [`JUDGES.md`](JUDGES.md) |
-| **Live technical quality** | `@fhevm/solidity@0.14.9` (`ZamaMultiChainConfig`), `@zama-fhe/sdk@3.10.0` (`bscTestnet` + `web()`), OpenZeppelin `ERC7984ERC20Wrapper`, 4 Sourcify `exact_match` contracts | [`contracts/deployments/bsc-testnet.json`](contracts/deployments/bsc-testnet.json) |
-| **Build window & security** | First commit `ad0300c` on `2026-12-18` (after Dec 15 launch); `contracts/.env` never committed | `git log --reverse` |
+| **Use Case (Value & Necessity)** | Private submission routes hide one swap only until it lands; shallow pools (`66.3%` tiny/inactive, `$3,469` median) force multi-step buys that expose growing positions unless state stays encrypted across steps | [`THREAT-MODEL.md`](THREAT-MODEL.md), [`BnbMarketLeakLabView.tsx`](src/components/BnbMarketLeakLabView.tsx) |
+| **Confidentiality Design** | Encrypts `targetBudget`, `perClipCap`, `maxDeviationBps`, salted running totals, and `lastClip*` outcomes in `euint64`/`ebool`; enforces `FHE.select` dual-leg zero transfers (`12` gas diff, `72` logs each); rotates all `7` live handles on auditor revoke | [`ConfidentialAccumulationProgram.sol`](contracts/src/ConfidentialAccumulationProgram.sol), [`visibility.json`](visibility.json) |
+| **Functionality** | Deployed end-to-end on BNB Smart Chain Testnet (Chain ID 97) with `@fhevm/solidity@0.14.9` (`ZamaMultiChainConfig`), `@zama-fhe/sdk@3.10.0` (`bscTestnet` + `web()`), 4 Sourcify `exact_match` contracts, live Plan `#1` 3-step receipts, and live 3-wallet ACL test (`6/6` allowed, `6/6` refused) | [`JUDGES.md`](JUDGES.md), [`contracts/deployments/bsc-testnet.json`](contracts/deployments/bsc-testnet.json) |
+| **User Experience (UX)** | Opens directly on **Private Buy** with plain 3-step flow and one-click `$50,000` play-money setup; tucks secondary Auditor tools inside **More options** and zero-wallet proofs inside **Proofs & Limits** | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx), [`MethodologyView.tsx`](src/components/MethodologyView.tsx) |
+| **Mainnet Readiness** | Inherits `ZamaMultiChainConfig` (zero-rewrite move to Chain ID 56), `12/12` Foundry tests + HCU benchmarks under caps, separate pre-funded `Desk` seller, explicit `BEP-677` multiplier wrapper note, and May 2026 Circle `~$12.6M` freeze precedent disclosure | [`THREAT-MODEL.md`](THREAT-MODEL.md), [`ConfidentialAccumulationProgram.t.sol`](contracts/test/ConfidentialAccumulationProgram.t.sol) |
+
+### What is Real vs. Practice Mock
+
+| Component | Status | Details |
+|---|---|---|
+| Vault, Oracle & `cNVDAB` wrapper | **Real (Chain 97)** | Deployed on BSC Testnet, verified Sourcify `exact_match` (`4/4`) |
+| Browser encryption & live unlock server | **Real (Live)** | `@zama-fhe/sdk/web` Web Worker talking to `https://relayer.testnet.zama.org` |
+| 3-step & 3-wallet ACL receipts | **Real (On-Chain)** | Live BscScan tx hashes (`72` logs each; `6/6` allowed, `6/6` refused, `7/7` rotated) |
+| Multi-chain pool scan & BNB flagship list | **Real (Market Data)** | `475` unique pools from DexScreener + public RPCs; `10` address-pinned official BNB contracts |
+| `MockNVDAB`, `USDCMock`, `cUSDCMock`, Desk seller | **Practice Mock** | 6-decimal testnet tokens & pre-funded seller wallet (no real money; avoids real `BEP-677` multiplier drift) |
+| `StockPriceOracle` price board | **Practice Mock** | Synced from public StockLedger feeds; mainnet replaces updater with Chainlink Data Streams or Pyth |
+| Copy-trade `%` drift in 5-step calculator | **Illustrative Scenario** | User-selectable `0%`, `1.5%`, or `3.0%` scenarios applied on top of real measured pool sizes |
+
+### Build-Window, Ecosystem Alignment & AI Disclosure
+
+- **Ecosystem timing:** Complements BNB Chain **CAS20** (Dec 9, 2026), the **BNB Chain Privacy Whitepaper** (Dec 14, 2026, noting visible atomic swaps need front-running protection), and **Zama Season 6** (Dec 15, 2026, confidential tokenised stocks & RWAs).
+- **Eligibility audit:** `10` total commits starting `2026-12-18 19:04:42 +0100` (`ad0300c`) through `2026-12-26` — `0` pre-window commits, and `contracts/.env` never touched git history.
+- **AI assistance disclosure:** Built solo with AI coding assistance for scaffolding, tests, documentation drafts, and browser checks, alongside human product design, live Chain 97 execution, and independent verification of every contract, receipt, and number.
 
 ## Code map
 
 ```text
 stockledger/
-├── .github/assets/       # Dark & light SVG README banners
+├── .github/assets/       # Dark/light SVG banners + live UI screenshots (screen-private-buy.png, screen-proofs.png)
 ├── api/                  # Vercel serverless handlers (/api/overview, /api/health, /api/stocks)
 ├── contracts/            # Foundry workspace (Zama FHEVM 0.14.9), tests, live proof scripts & deployments
 │   ├── deployments/      # Verified Chain 97 addresses, Sourcify IDs, 3-clip & 3-wallet proofs

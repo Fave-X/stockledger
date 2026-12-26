@@ -8,7 +8,19 @@ Live App (works with **zero wallet**): [https://stockledger-tracker.vercel.app](
 
 ---
 
-## 1. Fastest Path (No Wallet, 60 Seconds)
+## 1. Zama 5-Criterion Rubric Map
+
+| Criterion | Direct Evidence | Where to Look |
+|---|---|---|
+| **Use Case (Value & Necessity)** | Shallow pools (`66.3%` tiny/inactive, `$3,469` median) force multi-step buys; private submission routes stop hiding balances after Step 1 settles | **BNB Stock Pools** tab & [`THREAT-MODEL.md`](THREAT-MODEL.md) |
+| **Confidentiality Design** | Hidden budget, per-step cap, price drift rule, salted running totals, branchless `FHE.select` dual-leg transfers (`72` logs each, `12` gas diff), and `7/7` handle rotation on revoke | [`ConfidentialAccumulationProgram.sol`](contracts/src/ConfidentialAccumulationProgram.sol) & [`visibility.json`](visibility.json) |
+| **Functionality** | Live on BNB Smart Chain Testnet (Chain ID 97), `4/4` Sourcify `exact_match`, Plan `#1` live receipts, `6/6` allowed / `6/6` refused live 3-wallet ACL test | Sections 2–4 below & **Proofs & Limits** tab |
+| **User Experience (UX)** | Opens directly on **Private Buy** with 3 plain steps and `$50K` one-click setup; optional Auditor tools and zero-wallet proofs stay neatly tucked away | [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app) |
+| **Mainnet Readiness** | `ZamaMultiChainConfig` (Chain ID 56 ready), `12/12` Foundry tests, HCU benchmarks, separate pre-funded `Desk` wallet, `BEP-677` multiplier note, Circle May 2026 freeze precedent | Section 5 below & [`THREAT-MODEL.md`](THREAT-MODEL.md) |
+
+---
+
+## 2. Fastest Path (No Wallet, 60 Seconds)
 
 1. Open [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app). It opens directly on **Private Buy** (ready to connect a wallet and test all 3 steps immediately, with optional Auditor & Access Test tucked under *More options*).
 2. Click **Proofs & Limits** in the left menu (or the button at the bottom of **Private Buy**). No wallet is required.
@@ -80,10 +92,14 @@ Measured in Foundry (`contracts/test/ConfidentialAccumulationProgram.t.sol`, `12
 
 ---
 
-## 6. Hackathon Eligibility & Reproducible Checks
+## 6. Hackathon Eligibility, Real vs. Mocked & AI Disclosure
 
-- **First commit timestamp:** `2026-12-18 19:04:42 +0100` (`ad0300c`) — strictly after the Dec 15, 2026 (12:00 UTC) hackathon start window.
+- **Git commit audit (DQ check):** `10` total commits — oldest `2026-12-18 19:04:42 +0100` (`ad0300c`), newest `2026-12-26` (`b697935`), **`0` pre-window commits** (hackathon opened Dec 15, 2026 12:00 UTC).
 - **Secret safety:** `contracts/.env` is git-ignored and has zero history across all commits (`git log --all --full-history -- "**/.env*"` returns empty).
+- **Real vs. practice mock:**
+  - *Real:* Chain 97 deployed contracts (`4/4` Sourcify `exact_match`), live Zama unlock server (`relayer.testnet.zama.org`), live 3-step & 3-wallet receipts, `475`-pool DexScreener/RPC scan, and `10` address-pinned official BNB stocks.
+  - *Practice mocks:* `MockNVDAB`, `USDCMock`, `cUSDCMock`, separate pre-funded practice `Desk` wallet, synced `StockPriceOracle` price board, and user-selectable copy-trade `%` drift scenarios.
+- **AI assistance disclosure:** AI coding assistance was used for boilerplate, test scaffolding, documentation drafts, and browser checks alongside human direction, live on-chain execution, and independent verification of every contract and receipt.
 - **Documents to inspect:** [`THREAT-MODEL.md`](THREAT-MODEL.md) · [`visibility.json`](visibility.json) · [`contracts/deployments/bsc-testnet.json`](contracts/deployments/bsc-testnet.json) · [`data/pool-concentration.json`](data/pool-concentration.json)
 
 ```bash
