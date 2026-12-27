@@ -1,9 +1,16 @@
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import type { OverviewSummary } from '../../shared/types.ts';
 import type { NavSection } from './Sidebar.tsx';
 
 interface TopBarProps {
   activeSection: NavSection;
+  onSelectSection: (section: NavSection) => void;
+  summary: OverviewSummary | null;
+  lastUpdated: string | null;
   loading: boolean;
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
   onRefresh: () => void;
 }
 
@@ -31,9 +38,29 @@ const SECTION_SUBTITLES: Record<NavSection, string> = {
 
 export function TopBar({
   activeSection,
+  onSelectSection,
   loading,
+  searchQuery,
+  onSearchChange,
   onRefresh,
 }: TopBarProps) {
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   return (
     <header className="header-bar">
       <div className="header-left">
@@ -42,6 +69,23 @@ export function TopBar({
       </div>
 
       <div className="header-controls">
+        <label className="search-box">
+          <Search size={15} />
+          <input
+            ref={searchInputRef}
+            type="search"
+            placeholder="Search Nvidia, Apple, Microsoft..."
+            value={searchQuery}
+            onChange={(e) => {
+              onSearchChange(e.target.value);
+              if (activeSection !== 'overview' && e.target.value.trim().length > 0) {
+                onSelectSection('overview');
+              }
+            }}
+          />
+          <span className="kbd-cap">/</span>
+        </label>
+
         <button
           type="button"
           className="cta-obsidian"

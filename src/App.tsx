@@ -9,7 +9,6 @@ import { ConfidentialDeskView } from './components/ConfidentialDeskView.tsx';
 import { DistributionPanel } from './components/DistributionPanel.tsx';
 import { ExecutionLabView } from './components/ExecutionLabView.tsx';
 import { LedgerTable } from './components/LedgerTable.tsx';
-import { LiquidGlassNav } from './components/LiquidGlassNav.tsx';
 import { LiveTapeRibbon } from './components/LiveTapeRibbon.tsx';
 import { MethodologyView } from './components/MethodologyView.tsx';
 import { Sidebar, type NavSection } from './components/Sidebar.tsx';
@@ -74,17 +73,13 @@ export function App() {
         <main className="workspace">
           <TopBar
             activeSection={activeSection}
-            loading={loading}
-            onRefresh={() => void loadData(true)}
-          />
-
-          <LiquidGlassNav
-            activeSection={activeSection}
             onSelectSection={setActiveSection}
-            tokens={overview?.tokens ?? []}
+            summary={overview?.summary ?? null}
+            lastUpdated={overview?.lastUpdated ?? null}
+            loading={loading}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
-            onSelectToken={setSelectedToken}
+            onRefresh={() => void loadData(true)}
           />
 
           {error && !isStandaloneSection && (
