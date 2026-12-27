@@ -237,8 +237,8 @@ export function SupplyVolumeChart({
         >
           <defs>
             <linearGradient id="limeAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#D5F654" stopOpacity="0.52" />
-              <stop offset="100%" stopColor="#D5F654" stopOpacity="0.03" />
+              <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
@@ -252,7 +252,7 @@ export function SupplyVolumeChart({
                   y1={y}
                   x2={PAD.left + plotW}
                   y2={y}
-                  stroke="#E8E8E3"
+                  stroke="#E3E8EF"
                   strokeDasharray="3 3"
                 />
                 <text
@@ -260,7 +260,7 @@ export function SupplyVolumeChart({
                   y={y + 4}
                   textAnchor="end"
                   fontSize="11"
-                  fill="#9A9D98"
+                  fill="#64748B"
                 >
                   {t === 0 ? '0' : formatUsd(val).replace('$', '')}
                 </text>
@@ -295,20 +295,20 @@ export function SupplyVolumeChart({
             className="sv-supply-line"
             d={supplyPath}
             fill="none"
-            stroke="#141513"
+            stroke="#0B1324"
             strokeWidth="2.2"
           />
 
           {/* Subtle continuously gliding pulse dot along the Supply trajectory */}
-          <circle r="3.2" fill="#D5F654" stroke="#141513" strokeWidth="1.4" opacity="0.9">
+          <circle r="3.2" fill="#1D4ED8" stroke="#0B1324" strokeWidth="1.4" opacity="0.9">
             <animateMotion dur="7s" repeatCount="indefinite" path={supplyPath} />
           </circle>
 
           {/* Continuously breathing live beacon at the latest ("NOW") point */}
           {lastCoord && (
             <g>
-              <circle cx={lastCoord.x} cy={lastCoord.y} r="4" fill="#16A34A" className="svg-beacon-ring" />
-              <circle cx={lastCoord.x} cy={lastCoord.y} r="4" fill="#D5F654" stroke="#141513" strokeWidth="1.8" />
+              <circle cx={lastCoord.x} cy={lastCoord.y} r="4" fill="#1D4ED8" className="svg-beacon-ring" />
+              <circle cx={lastCoord.x} cy={lastCoord.y} r="4" fill="#1D4ED8" stroke="#0B1324" strokeWidth="1.8" />
             </g>
           )}
 
@@ -318,7 +318,7 @@ export function SupplyVolumeChart({
             y1={PAD.top}
             x2={activeX}
             y2={PAD.top + plotH}
-            stroke="#141513"
+            stroke="#0B1324"
             strokeWidth="1"
             strokeDasharray="3 3"
           />
@@ -326,8 +326,8 @@ export function SupplyVolumeChart({
             animate={{ cx: activeX, cy: supplyCoords[activeIdx].y }}
             transition={{ type: 'spring', stiffness: 360, damping: 32 }}
             r="5"
-            fill="#D5F654"
-            stroke="#141513"
+            fill="#1D4ED8"
+            stroke="#FFFFFF"
             strokeWidth="2"
           />
           <motion.circle
@@ -367,7 +367,7 @@ export function SupplyVolumeChart({
             <div className="dark-tooltip-head">{activePoint.fullDate}</div>
             <div className="dark-tooltip-row">
               <span>
-                <span style={{ color: '#D5F654', marginRight: 6 }}>●</span>Supply
+                <span style={{ color: '#93C5FD', marginRight: 6 }}>●</span>Supply
               </span>
               <strong className="tabular">{formatUsd(activePoint.supplyUsd)}</strong>
             </div>
@@ -379,10 +379,10 @@ export function SupplyVolumeChart({
             </div>
             <div
               className="dark-tooltip-row"
-              style={{ marginTop: 4, paddingTop: 4, borderTop: '1px solid #2A2D27' }}
+              style={{ marginTop: 4, paddingTop: 4, borderTop: '1px solid #334155' }}
             >
-              <span style={{ color: '#9A9D98' }}>Turnover</span>
-              <strong className="tabular" style={{ color: '#D5F654' }}>
+              <span style={{ color: '#94A3B8' }}>Turnover</span>
+              <strong className="tabular" style={{ color: '#93C5FD' }}>
                 {formatPct(activeTurnover, true)}
               </strong>
             </div>

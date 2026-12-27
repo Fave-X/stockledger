@@ -87,7 +87,7 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
                       initial={{ width: 0 }}
                       animate={{ width: `${Math.max(2, c.supplySharePct)}%` }}
                       transition={{ duration: 0.7, delay: 0.18 + idx * 0.05 }}
-                      style={{ height: '100%', background: '#141513', borderRadius: 999 }}
+                      style={{ height: '100%', background: '#0B1324', borderRadius: 999 }}
                     />
                   </div>
                   <span className="tabular num-col">{formatPct(c.supplySharePct)}</span>
@@ -101,7 +101,7 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
                         width: `${c.volumeSharePct > 0 ? Math.max(2, c.volumeSharePct) : 0}%`,
                       }}
                       transition={{ duration: 0.7, delay: 0.24 + idx * 0.05 }}
-                      style={{ height: '100%', background: '#84A80D', borderRadius: 999 }}
+                      style={{ height: '100%', background: '#1D4ED8', borderRadius: 999 }}
                     />
                   </div>
                   <span className="tabular num-col">{formatPct(c.volumeSharePct)}</span>
@@ -129,7 +129,7 @@ export function ChainFeedPanel({ byChain, onNavigate }: ChainFeedPanelProps) {
               className="avatar-circle"
               animate={{ scale: [1, 1.06, 1] }}
               transition={{ duration: 2.8, repeat: Infinity, repeatDelay: 1.5 }}
-              style={{ background: '#121311', color: '#D5F654', borderColor: '#121311' }}
+              style={{ background: '#0B1324', color: '#FFFFFF', borderColor: '#0B1324' }}
             >
               NY
             </motion.div>

@@ -199,7 +199,7 @@ export function ExecutionLabView({ groups, onSelectToken }: ExecutionLabViewProp
             value={tradeSizeUsd}
             onChange={(e) => setTradeSizeUsd(Number(e.target.value))}
             aria-label="Trade size in USD"
-            style={{ width: '100%', accentColor: '#121311', cursor: 'pointer' }}
+            style={{ width: '100%', accentColor: '#1D4ED8', cursor: 'pointer' }}
           />
 
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -352,8 +352,8 @@ export function ExecutionLabView({ groups, onSelectToken }: ExecutionLabViewProp
                             {isBest && (
                               <span
                                 style={{
-                                  background: '#D5F654',
-                                  color: '#121311',
+                                  background: '#EFF6FF',
+                                  color: '#1D4ED8',
                                   fontSize: 10,
                                   fontWeight: 700,
                                   padding: '1px 6px',

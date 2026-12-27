@@ -16,7 +16,7 @@ export function LiveTapeRibbon({ tokens, onSelectToken }: LiveTapeRibbonProps) {
   return (
     <div className="live-tape-bar" aria-label="Live tokenised stock activity tape">
       <div className="live-tape-label">
-        <span className="live-dot" style={{ background: '#D5F654' }} />
+        <span className="live-dot" style={{ background: '#1D4ED8' }} />
         <span>Live tape</span>
       </div>
 

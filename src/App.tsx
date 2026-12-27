@@ -27,6 +27,7 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [motionEnabled, setMotionEnabled] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const loadData = useCallback(async (force = false) => {
     setLoading(true);
@@ -52,7 +53,10 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion={motionEnabled ? 'never' : 'always'}>
-      <div className="crate-shell" data-motion={motionEnabled ? 'on' : 'off'}>
+      <div
+        className={`crate-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}
+        data-motion={motionEnabled ? 'on' : 'off'}
+      >
         <Sidebar
           activeSection={activeSection}
           onSelectSection={setActiveSection}
@@ -62,6 +66,8 @@ export function App() {
           totalCount={overview?.summary.totalDeployments ?? 20}
           motionEnabled={motionEnabled}
           onToggleMotion={() => setMotionEnabled((v) => !v)}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
         />
 
         <main className="workspace">

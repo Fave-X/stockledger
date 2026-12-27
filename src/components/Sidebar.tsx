@@ -5,6 +5,8 @@ import {
   FileText,
   Layers,
   LayoutGrid,
+  PanelLeftClose,
+  PanelLeftOpen,
   Radio,
   Shield,
   Sliders,
@@ -29,6 +31,8 @@ interface SidebarProps {
   totalCount: number;
   motionEnabled: boolean;
   onToggleMotion: () => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
 }
 
 interface NavGroup {
@@ -78,25 +82,51 @@ export function Sidebar({
   totalCount,
   motionEnabled,
   onToggleMotion,
+  collapsed,
+  onToggleCollapse,
 }: SidebarProps) {
   return (
     <>
-      <aside className="sidebar" aria-label="Primary navigation">
+      <aside
+        className={`sidebar ${collapsed ? 'collapsed' : ''}`}
+        aria-label="Primary navigation"
+      >
         <div className="sidebar-top">
-          <div className="sidebar-brand">
-            <motion.div
-              className="brand-badge"
-              whileHover={{ rotate: 8, scale: 1.05 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+          <div className="sidebar-brand-row">
+            <div className="sidebar-brand">
+              <motion.div
+                className="brand-badge"
+                whileHover={{ rotate: 8, scale: 1.05 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+              >
+                <Box size={17} strokeWidth={2.2} />
+              </motion.div>
+              {!collapsed && <span className="brand-wordmark">stockledger</span>}
+            </div>
+
+            <button
+              type="button"
+              className="sidebar-collapse-btn"
+              onClick={onToggleCollapse}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!collapsed}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              <Box size={17} strokeWidth={2.2} />
-            </motion.div>
-            <span className="brand-wordmark">stockledger</span>
+              {collapsed ? (
+                <PanelLeftOpen size={15} strokeWidth={1.9} />
+              ) : (
+                <PanelLeftClose size={15} strokeWidth={1.9} />
+              )}
+            </button>
           </div>
 
-          {NAV_GROUPS.map((group) => (
+          {NAV_GROUPS.map((group, groupIdx) => (
             <div key={group.heading} className="sidebar-section">
-              <div className="sidebar-label">{group.heading}</div>
+              {!collapsed ? (
+                <div className="sidebar-label">{group.heading}</div>
+              ) : (
+                groupIdx > 0 && <div className="sidebar-divider" aria-hidden="true" />
+              )}
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const isActive = item.matchIds
@@ -108,6 +138,8 @@ export function Sidebar({
                     type="button"
                     className={`nav-item ${isActive ? 'active' : ''}`}
                     onClick={() => onSelectSection(item.id)}
+                    title={collapsed ? item.label : undefined}
+                    aria-label={item.label}
                   >
                     {isActive && (
                       <motion.span
@@ -117,7 +149,7 @@ export function Sidebar({
                       />
                     )}
                     <Icon size={16} strokeWidth={1.8} />
-                    <span>{item.label}</span>
+                    {!collapsed && <span>{item.label}</span>}
                   </button>
                 );
               })}
@@ -131,15 +163,28 @@ export function Sidebar({
             className="sidebar-motion-btn"
             onClick={onToggleMotion}
             aria-pressed={motionEnabled}
+            aria-label={`Motion: ${motionEnabled ? 'On' : 'Off'}`}
+            title={`Motion: ${motionEnabled ? 'On' : 'Off'}`}
           >
-            <Sparkles size={12} color={motionEnabled ? '#D5F654' : '#8E928E'} />
-            <span>Motion: {motionEnabled ? 'On' : 'Off'}</span>
+            <Sparkles size={12} color={motionEnabled ? '#1D4ED8' : '#64748B'} />
+            {!collapsed && <span>Motion: {motionEnabled ? 'On' : 'Off'}</span>}
           </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#B7BAB5' }}>
-            <Radio size={12} color="#D5F654" />
-            <span>
-              {liveCount}/{totalCount} live feeds
-            </span>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              gap: 6,
+              color: '#475569',
+            }}
+            title={`${liveCount}/${totalCount} live feeds`}
+          >
+            <Radio size={12} color="#047857" />
+            {!collapsed && (
+              <span>
+                {liveCount}/{totalCount} live feeds
+              </span>
+            )}
           </div>
         </div>
       </aside>

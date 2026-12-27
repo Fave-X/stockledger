@@ -1,7 +1,7 @@
 export function SkeletonDashboard() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }} aria-label="Loading dashboard">
-      <div className="skeleton-block" style={{ height: 38, borderRadius: 12, background: '#232521' }} />
+      <div className="skeleton-block" style={{ height: 38, borderRadius: 12, background: '#E3E8EF' }} />
 
       <div className="kpi-row">
         {[0, 1, 2, 3].map((i) => (

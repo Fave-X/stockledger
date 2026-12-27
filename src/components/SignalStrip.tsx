@@ -160,13 +160,13 @@ export function SignalStrip({ summary, onNavigate }: SignalStripProps) {
               className="kpi-spark-line spark-issued"
               d="M2 22 L14 17 L24 19 L36 12 L48 14 L62 5"
               fill="none"
-              stroke="#D5F654"
+              stroke="#60A5FA"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <circle cx="62" cy="5" r="4" fill="#D5F654" className="svg-beacon-ring" />
-            <circle cx="62" cy="5" r="3" fill="#D5F654" />
+            <circle cx="62" cy="5" r="4" fill="#60A5FA" className="svg-beacon-ring" />
+            <circle cx="62" cy="5" r="3" fill="#60A5FA" />
           </svg>
         </div>
       </motion.div>
