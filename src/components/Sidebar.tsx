@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { LiquidMetalCrest } from './LiquidMetal.tsx';
 
 export type NavSection =
   | 'confidential'
@@ -99,6 +100,7 @@ export function Sidebar({
                 whileHover={{ rotate: 8, scale: 1.05 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 22 }}
               >
+                <LiquidMetalCrest active={motionEnabled} />
                 <Box size={17} strokeWidth={2.2} />
               </motion.div>
               {!collapsed && <span className="brand-wordmark">stockledger</span>}
@@ -193,6 +195,7 @@ export function Sidebar({
       <div className="mobile-nav">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div className="brand-badge" style={{ width: 26, height: 26 }}>
+            <LiquidMetalCrest active={motionEnabled} />
             <Box size={14} strokeWidth={2.2} />
           </div>
           <span className="brand-wordmark" style={{ fontSize: 15 }}>

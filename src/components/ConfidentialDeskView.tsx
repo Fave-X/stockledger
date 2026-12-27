@@ -38,15 +38,20 @@ import {
   type UnlockedPrivateState,
   type WalletSetupState,
 } from '../lib/confidentialDesk.ts';
+import { LiquidMetalText } from './LiquidMetal.tsx';
 import type { NavSection } from './Sidebar.tsx';
 
 interface ConfidentialDeskViewProps {
   onNavigate: (section: NavSection) => void;
+  motionEnabled?: boolean;
 }
 
 const STEP_PRESETS = ['5000', '10000', '20000'];
 
-export function ConfidentialDeskView({ onNavigate }: ConfidentialDeskViewProps) {
+export function ConfidentialDeskView({
+  onNavigate,
+  motionEnabled = true,
+}: ConfidentialDeskViewProps) {
   const [chainLoading, setChainLoading] = useState(true);
   const [snapshot, setSnapshot] = useState<LiveChainSnapshot | null>(null);
 
@@ -332,8 +337,9 @@ export function ConfidentialDeskView({ onNavigate }: ConfidentialDeskViewProps) 
             <Shield size={13} />
             <span>Free BNB Practice Network · No Real Money</span>
           </div>
-          <h2 id="cd-hero-title" className="cd-hero-title">
-            Buy practice Nvidia stock privately — step by step.
+          <h2 id="cd-hero-title" className="cd-hero-title cd-hero-title-metal">
+            <span>Buy practice Nvidia stock privately —</span>
+            <LiquidMetalText text="step by step." active={motionEnabled} />
           </h2>
           <p className="cd-hero-sub">
             Use free play money to set a secret budget, buy in small steps without tipping off
