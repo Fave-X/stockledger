@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  Info,
   KeyRound,
   Lock,
   RefreshCw,
@@ -38,12 +39,15 @@ import {
   type UnlockedPrivateState,
   type WalletSetupState,
 } from '../lib/confidentialDesk.ts';
+import { formatRelativeAge } from '../lib/leakSimulator.ts';
 import { LiquidMetalText } from './LiquidMetal.tsx';
 import type { NavSection } from './Sidebar.tsx';
 
 interface ConfidentialDeskViewProps {
   onNavigate: (section: NavSection) => void;
   motionEnabled?: boolean;
+  handoffStock?: string | null;
+  onDismissHandoff?: () => void;
 }
 
 const STEP_PRESETS = ['5000', '10000', '20000'];
@@ -51,6 +55,8 @@ const STEP_PRESETS = ['5000', '10000', '20000'];
 export function ConfidentialDeskView({
   onNavigate,
   motionEnabled = true,
+  handoffStock = null,
+  onDismissHandoff,
 }: ConfidentialDeskViewProps) {
   const [chainLoading, setChainLoading] = useState(true);
   const [snapshot, setSnapshot] = useState<LiveChainSnapshot | null>(null);
@@ -373,20 +379,58 @@ export function ConfidentialDeskView({
           <div className="cd-telemetry-grid">
             <div className="cd-stat">
               <span className="cd-stat-label">Nvidia practice price</span>
-              <strong className="cd-stat-val tabular">
-                ${snapshot?.oraclePriceFormatted ?? VERIFIED_LIVE_EVIDENCE.oraclePriceFormatted}
-              </strong>
+              <div className="cd-stat-row-inline">
+                <strong className="cd-stat-val tabular">
+                  ${snapshot?.oraclePriceFormatted ?? VERIFIED_LIVE_EVIDENCE.oraclePriceFormatted}
+                </strong>
+                {snapshot && (
+                  <span
+                    className={`cd-fresh-pill ${snapshot.oracleIsStale ? 'stale' : 'fresh'}`}
+                  >
+                    {snapshot.oracleIsStale ? 'Needs refresh' : 'Fresh'}
+                  </span>
+                )}
+              </div>
+              <span className="cd-stat-note">
+                {snapshot
+                  ? `Updated ${formatRelativeAge(snapshot.oracleUpdatedAt)}`
+                  : 'Live Chain 97 feed'}
+              </span>
             </div>
             <div className="cd-stat">
-              <span className="cd-stat-label">Seller Desk</span>
+              <span className="cd-stat-label">Seller Desk &amp; Plans</span>
               <strong className="cd-stat-val cd-ok">
-                {snapshot?.deskOperatorReady ?? true ? 'Ready' : 'Offline'}
+                {snapshot?.deskOperatorReady ?? true ? 'Funded & Atomic' : 'Not funded'}
               </strong>
-              <span className="cd-stat-note">50,000 practice shares</span>
+              <span className="cd-stat-note">
+                {snapshot ? `${snapshot.totalPlans} plans created` : '50,000 practice shares'}
+              </span>
             </div>
           </div>
         </div>
       </section>
+
+      {handoffStock && !handoffStock.toUpperCase().includes('NVDA') && (
+        <div className="cd-handoff-bar" role="note">
+          <div className="cd-handoff-copy">
+            <Info size={15} />
+            <span>
+              You checked <strong>{handoffStock}</strong> in BNB Stock Pools. This practice desk
+              currently settles Nvidia (<strong>cNVDAB</strong>) on testnet — mainnet deploys one
+              vault per stock ticker.
+            </span>
+          </div>
+          {onDismissHandoff && (
+            <button
+              type="button"
+              className="cd-handoff-close"
+              onClick={onDismissHandoff}
+            >
+              Got it
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Live Status Banner */}
       <div className="cd-live-region" role="status" aria-live="polite">
@@ -415,8 +459,8 @@ export function ConfidentialDeskView({
               <div>
                 <h3 className="cd-card-title">Connect &amp; Get Free Play Money</h3>
                 <p className="cd-card-sub">
-                  Connect your wallet, then grab $50,000 in free locked practice dollars in one
-                  click.
+                  Approve 4 quick free prompts (~20 sec) to lock $50,000 in practice dollars. That
+                  one-time setup shows $50,000 publicly — privacy protects every step afterwards.
                 </p>
               </div>
             </div>
@@ -576,6 +620,16 @@ export function ConfidentialDeskView({
               </span>
             </button>
 
+            {busyAction === 'createPlan' && (
+              <div className="cd-encrypt-progress" role="status">
+                <RefreshCw size={14} className="spin" />
+                <span>
+                  Step 1 of 2: Locking your numbers locally (~5–8 sec) → Step 2 of 2: Confirm in
+                  your wallet.
+                </span>
+              </div>
+            )}
+
             <p className="cd-note">
               Your browser locks these numbers locally for a few seconds before your wallet pops up.
             </p>
@@ -654,6 +708,16 @@ export function ConfidentialDeskView({
                 <ArrowRight size={13} strokeWidth={2.4} />
               </span>
             </button>
+
+            {busyAction === 'runClip' && (
+              <div className="cd-encrypt-progress" role="status">
+                <RefreshCw size={14} className="spin" />
+                <span>
+                  Step 1 of 2: Encrypting your buy amount (~5 sec) → Step 2 of 2: Confirm in your
+                  wallet.
+                </span>
+              </div>
+            )}
 
             {sessionClips.length > 0 && (
               <div className="cd-table-wrap">

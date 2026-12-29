@@ -1,0 +1,42 @@
+name: Sync Chain 97 NVDA Practice Oracle
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-oracle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check secret configuration
+        id: check_secret
+        env:
+          HAS_KEY: ${{ secrets.ORACLE_UPDATER_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" = "true" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "ORACLE_UPDATER_PRIVATE_KEY secret is not configured yet. Skipping automated sync cleanly."
+          fi
+
+      - name: Setup Node.js
+        if: steps.check_secret.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install viem
+        if: steps.check_secret.outputs.configured == 'true'
+        run: npm install --no-save viem@2.58.15
+
+      - name: Sync live NVDA price to BSC Testnet oracle
+        if: steps.check_secret.outputs.configured == 'true'
+        env:
+          ORACLE_UPDATER_PRIVATE_KEY: ${{ secrets.ORACLE_UPDATER_PRIVATE_KEY }}
+          BSC_TESTNET_RPC: https://data-seed-prebsc-1-s1.bnbchain.org:8545
+        run: node contracts/script/sync-oracle-price.mjs

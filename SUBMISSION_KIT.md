@@ -30,7 +30,7 @@ Async judging rule: **judges watch the video first and read the README second.**
 | **1. The Problem** | `0:00 – 0:25` | **BNB Stock Pools** → Official BNB Chain Stocks table (`NVDAB`, `TSLAB`, `GOOGLB`, `NVDAon`) + quick peek at `475` pools (`66.3%` tiny/inactive, `$3,469` median) | "Maya manages a small fund that wants to buy $250,000 of Nvidia stock on BNB Chain. She opens the stock pools and discovers a trap: across 475 real pools we scanned, 66% are tiny or inactive, and the typical pool holds just $3,469." |
 | **2. The Before** | `0:25 – 0:55` | **BNB Stock Pools** → 5-Step Calculator (`NVDAB`, `$250K`, `1.5%` price jump per step) | "Maya cannot buy $250K in one swap. Even if she uses a free private submission route for every step, that only hides each trade until it lands. As soon as Step 1 settles, her growing public balance tips off copy-traders who bid up Steps 2 through 5." |
 | **3. The Trigger** | `0:55 – 1:25` | **Private Buy** → show Steps `1`, `2`, `3` cleanly (no wallet clutter) + **Unlock My Private Numbers** | "So Maya opens StockLedger Private Buy. Using pre-locked practice dollars and Zama privacy math on BNB Testnet, she locks three secret rules right in her browser: $25K total budget, $15K max per buy, and a 2% price-rise cap. Then she buys $10K at a time from a separate Seller Desk holding 50,000 real wrapped practice Nvidia shares." |
-| **4. The "Aha!"** | `1:25 – 2:10` | **Proofs & Limits** → side-by-side BscScan tabs for Step 2 (`0x3332e5...`) & Step 3 (`0xc8157d...`), then **Who Can Read Locked Numbers** | "Watch what happens on Plan #1. Steps 1 and 2 bought $10,000 each. Step 3 would cross her $25,000 limit, so it quietly sent zero dollars. Look at BscScan: Step 2 and Step 3 both show 72 receipt lines and differ by just 12 gas. Nobody watching can tell she stopped. And with three live wallets, an approved auditor read 4 of 4 values during their pass, then got blocked after we revoked and rotated all 7 codes — 6 of 6 allowed, 6 of 6 blocked." |
+| **4. The "Aha!"** | `1:25 – 2:10` | **Proofs & Limits** → side-by-side BscScan tabs for V2 Step 2 (`0x0ea034...`) & Step 3 (`0x08ce81...`), then **Who Can Read Locked Numbers** | "Watch what happens on V2 Plan #1. Steps 1 and 2 bought $10,000 each. Step 3 would cross her $25,000 limit, so it quietly sent zero dollars. Look at BscScan: Step 2 and Step 3 both show 74 receipt lines and the exact same 1,743,267 gas — zero difference. We even bumped the price 3% on Plan #2 above her hidden 2% rule and it quietly skipped too. And with three live wallets, an approved auditor read 4 of 4 values during their pass, then got blocked after we revoked and rotated all 7 codes — 6 of 6 allowed, 6 of 6 blocked." |
 | **5. The Close** | `2:10 – 2:35` | **Proofs & Limits** → Verified Contracts (`4/4 exact match`) + Honest Limits + live URL | "We are upfront about limits: wallet addresses, stock symbols, and one-time wrap amounts stay public, and real BNB bStocks need a dividend-multiplier wrapper before mainnet. All four contracts are Sourcify exact-match verified on Chain 97. Try it yourself at our live link." |
 
 **Recording checklist (Jan 13):**
@@ -71,9 +71,9 @@ https://stockledger-tracker.vercel.app
 **Post 2 — Jan 4 (Live receipt proof):**
 Step 2 bought $10,000 of practice Nvidia shares. Step 3 hit the hidden $25,000 budget and sent $0.
 
-On BscScan Testnet, both transactions emitted 72 receipt lines and differed by 12 gas (0.0007%).
+On BscScan Testnet, both transactions emitted 74 receipt lines and used the exact same 1,743,267 gas (0 gas difference).
 
-Free private submission routes hide a trade until it lands. Encrypted state keeps the growing balance hidden after it lands. Building on @BNBCHAIN for #ZamaDeveloperProgram.
+Free private submission routes and 300ms sealed batches hide a trade until it lands. Encrypted state keeps the growing balance hidden after it lands. Building on @BNBCHAIN for #ZamaDeveloperProgram.
 
 **Post 3 — Jan 14 (Final launch thread — paste live link into HackQuest):**
 - **Tweet 1:**
@@ -87,12 +87,12 @@ Free private submission routes hide a trade until it lands. Encrypted state keep
 
   Split a $250K order into 5 public buys and copy-traders spot Step 1 immediately.
 - **Tweet 3:**
-  Live Plan #1 receipts on @BNBCHAIN Testnet (Chain 97):
-  - Step 1 ($10K buy): 1,731,385 gas, 72 logs
-  - Step 2 ($10K buy): 1,733,397 gas, 72 logs
-  - Step 3 ($10K silent skip): 1,733,409 gas, 72 logs
+  Live V2 Plan #1 receipts on @BNBCHAIN Testnet (Chain 97):
+  - Step 1 ($10K buy): 1,741,255 gas, 74 logs
+  - Step 2 ($10K buy): 1,743,267 gas, 74 logs
+  - Step 3 ($10K silent skip): 1,743,267 gas, 74 logs
 
-  A 12-gas gap between buying and skipping.
+  0 gas difference between buying and skipping. Plan #2 (+3% jump > hidden 2% rule) also silently skipped with 74 logs.
 - **Tweet 4:**
   We also ran 3 live wallets against Plan #1:
   - Buyer unlocked rotated values after revoke (2/2)
@@ -122,7 +122,7 @@ Short, plain-English 2-sentence answers if a judge asks about your core contract
 1. **Why isn't a free private RPC enough on BNB Chain?**
    A private RPC hides a single trade only until it gets mined. As soon as Step 1 settles, your public balance grows and copy-traders front-run Steps 2 through 10 — encrypted math keeps the balance and budget hidden afterwards.
 2. **Why do Step 2 (buy) and Step 3 (skip) have the same logs and nearly identical gas?**
-   We never revert or use an `if` branch on encrypted checks — both legs (`cUSDCMock` and `cNVDAB`) always run, sending `0` when skipped. Plus `createProgram` calls `_warmTokenSlots` so Step 1 doesn't pay a cold-slot fee surprise. (The tiny 12-gas difference is just random zero bytes in the encrypted proof calldata.)
+   We never revert or use an `if` branch on encrypted checks — both legs (`cUSDCMock` and `cNVDAB`) always run, sending `0` when skipped. Plus `createProgram` calls `_warmTokenSlots` so Step 1 doesn't pay a cold-slot fee surprise. On V2, live Plan #1 Step 2 (buy) and Step 3 (silent skip) used the exact same `1,743,267` gas (`0` gas difference) and `74` logs each.
 3. **What is `spendSalt` and why is it there?**
    Because encrypted handles are deterministic, adding a transfer to a raw zero accumulator can accidentally produce the same handle as a token balance update and leak state. Adding a random non-zero 32-bit `spendSalt` keeps internal plan totals separate from raw token handles.
 4. **How do you stop a stolen frontend from faking the stock price?**

@@ -132,12 +132,11 @@ contract ConfidentialAccumulationProgramTest is TestFhevm {
         vm.prank(updater);
         oracle.setPrice(address(cStock), bytes32("NVDAb"), PRICE_NVDA_6);
 
-        // Pre-fund separate Desk wallet with real wrapped cNVDAB (no minting out of thin air).
+        // Pre-fund vault with real wrapped cNVDAB from the Desk wallet (atomic settlement, zero minting out of thin air).
         mockStock.mint(desk, DESK_STOCK_SEED);
         vm.startPrank(desk);
         mockStock.approve(address(cStock), type(uint256).max);
-        cStock.wrap(desk, DESK_STOCK_SEED);
-        cStock.setOperator(address(vault), FOREVER, externalEuint64.wrap(UNLIMITED_LIMIT), "");
+        cStock.wrap(address(vault), DESK_STOCK_SEED);
         vm.stopPrank();
 
         // Pre-fund Buyer with pre-shielded cUSDCMock.
@@ -206,11 +205,7 @@ contract ConfidentialAccumulationProgramTest is TestFhevm {
             2 * sharesPer10k,
             "Buyer cNVDAB balance mismatch"
         );
-        assertEq(
-            decrypt(cStock.confidentialBalanceOf(desk), address(cStock), deskKey),
-            DESK_STOCK_SEED - 2 * sharesPer10k,
-            "Desk cNVDAB balance mismatch"
-        );
+        assertTrue(vault.deskInventoryReady(), "Vault inventory should be initialized");
     }
 
     function _execMeasured(uint256 pid, uint64 clipUsdc) internal returns (uint256 gasUsed, uint256 logCount) {
@@ -481,6 +476,359 @@ contract ConfidentialAccumulationProgramTest is TestFhevm {
         assertLt(skipHcu.maxHandle, 5_000_000, "skip exceeded 5M depth HCU");
         assertEq(fillHcu.transaction, skipHcu.transaction, "Fill vs skip global HCU mismatch");
         assertEq(fillHcu.maxHandle, skipHcu.maxHandle, "Fill vs skip depth HCU mismatch");
+    }
+
+    function _execVaultMeasured(
+        ConfidentialAccumulationProgram targetVault,
+        uint256 pid,
+        uint64 clipUsdc,
+        address caller
+    ) internal returns (uint256 gasUsed, uint256 logCount) {
+        (externalEuint64 encClip, bytes memory proof) = encryptUint64(clipUsdc, address(targetVault), caller);
+        vm.resumeGasMetering();
+        vm.recordLogs();
+        vm.prank(caller);
+        uint256 gStart = gasleft();
+        targetVault.executeClip(pid, encClip, proof);
+        gasUsed = gStart - gasleft();
+        logCount = vm.getRecordedLogs().length;
+    }
+
+    function _assertZeroClipResult(
+        ConfidentialAccumulationProgram targetVault,
+        uint256 pid,
+        uint256 ownerKey
+    ) internal {
+        (,,, euint64 spentH, euint64 lastUsdcH, euint64 lastSharesH, ebool filledH) = targetVault.getProgramHandles(pid);
+        assertEq(decrypt(spentH, address(targetVault), ownerKey), 0, "Spend must remain 0");
+        assertEq(decrypt(lastUsdcH, address(targetVault), ownerKey), 0, "Last USDC must be 0");
+        assertEq(decrypt(lastSharesH, address(targetVault), ownerKey), 0, "Last shares must be 0");
+        assertFalse(decrypt(filledH, address(targetVault), ownerKey), "Filled flag must be false");
+    }
+
+    function test_InsufficientDeskInventory_AtomicNoBuyerLoss() public {
+        // Deploy a fresh vault seeded with only 50 cNVDAB (~$7,069 at $141.38/share).
+        ConfidentialAccumulationProgram thinVault =
+            new ConfidentialAccumulationProgram(address(cUsdc), address(cStock), address(oracle), desk);
+
+        mockStock.mint(desk, 50 * 1e6);
+        vm.startPrank(desk);
+        mockStock.approve(address(cStock), 50 * 1e6);
+        cStock.wrap(address(thinVault), 50 * 1e6);
+        vm.stopPrank();
+
+        address buyer2 = vm.addr(0xB02E);
+        cUsdc.mintEncrypted(buyer2, BUYER_USDC_SEED);
+        vm.prank(buyer2);
+        cUsdc.setOperator(address(thinVault), FOREVER);
+
+        TypedValue[] memory vals = new TypedValue[](3);
+        vals[0] = tvUint64(TARGET_BUDGET);
+        vals[1] = tvUint64(PER_CLIP_CAP);
+        vals[2] = tvUint64(MAX_DEV_BPS);
+        EncryptedInput memory ei = encryptValues(vals, address(thinVault), buyer2);
+        vm.prank(buyer2);
+        uint256 pid = thinVault.createProgram(
+            externalEuint64.wrap(ei._h[0]),
+            externalEuint64.wrap(ei._h[1]),
+            externalEuint64.wrap(ei._h[2]),
+            ei._ip
+        );
+
+        uint64 deskUsdcBefore = decrypt(cUsdc.confidentialBalanceOf(desk), address(cUsdc), deskKey);
+        uint256 snap = vm.snapshotState();
+
+        // Attempt a $10,000 clip (~70.73 shares needed > 50 shares available in thinVault).
+        (uint256 thinSkipGas, uint256 thinSkipLogs) = _execVaultMeasured(thinVault, pid, CLIP_10K, buyer2);
+
+        _assertZeroClipResult(thinVault, pid, 0xB02E);
+
+        // Buyer must retain 100% of cUSDCMock and Desk must receive $0.
+        assertEq(
+            decrypt(cUsdc.confidentialBalanceOf(buyer2), address(cUsdc), 0xB02E),
+            BUYER_USDC_SEED,
+            "Buyer lost cUSDCMock on desk shortfall"
+        );
+        assertEq(
+            decrypt(cStock.confidentialBalanceOf(buyer2), address(cStock), 0xB02E),
+            0,
+            "Buyer should receive 0 shares"
+        );
+        assertEq(
+            decrypt(cUsdc.confidentialBalanceOf(desk), address(cUsdc), deskKey),
+            deskUsdcBefore,
+            "Desk must receive $0 on shortfall"
+        );
+
+        // Compare from identical starting state: $5,000 clip that fits the 50-share inventory.
+        vm.revertToState(snap);
+        (uint256 fillGas, uint256 fillLogs) = _execVaultMeasured(thinVault, pid, 5_000 * 1e6, buyer2);
+
+        assertEq(thinSkipLogs, fillLogs, "Log count mismatch between shortfall skip and fill");
+        uint256 gasDiff = thinSkipGas > fillGas ? thinSkipGas - fillGas : fillGas - thinSkipGas;
+        assertLe(gasDiff, 256, "Unexpected gas diff between shortfall skip and fill");
+    }
+
+    function test_DeskWithdrawInventory_AndUnauthorizedReverts() public {
+        uint64 withdrawAmt = 1_000 * 1e6;
+        (externalEuint64 encW, bytes memory proofW) = encryptUint64(withdrawAmt, address(vault), stranger);
+        vm.prank(stranger);
+        vm.expectRevert(ConfidentialAccumulationProgram.NotDesk.selector);
+        vault.withdrawDeskInventory(encW, proofW);
+
+        (externalEuint64 encDesk, bytes memory proofDesk) = encryptUint64(withdrawAmt, address(vault), desk);
+        vm.prank(desk);
+        vault.withdrawDeskInventory(encDesk, proofDesk);
+
+        assertEq(
+            decrypt(cStock.confidentialBalanceOf(desk), address(cStock), deskKey),
+            withdrawAmt,
+            "Desk should receive withdrawn cNVDAB"
+        );
+    }
+
+    function test_CloseProgram_BlocksFutureClipsAndOwnerOnly() public {
+        uint256 pid = _createDefaultProgram(TARGET_BUDGET, PER_CLIP_CAP, MAX_DEV_BPS);
+
+        vm.prank(stranger);
+        vm.expectRevert(ConfidentialAccumulationProgram.NotProgramOwner.selector);
+        vault.closeProgram(pid);
+
+        vm.prank(buyer);
+        vault.closeProgram(pid);
+
+        (,,,,, bool active) = vault.getProgramMeta(pid);
+        assertFalse(active, "Program should be inactive after close");
+
+        (externalEuint64 c1, bytes memory p1) = encryptUint64(CLIP_10K, address(vault), buyer);
+        vm.prank(buyer);
+        vm.expectRevert(ConfidentialAccumulationProgram.ProgramInactive.selector);
+        vault.executeClip(pid, c1, p1);
+    }
+
+    function test_UnauthorizedCallerReverts() public {
+        uint256 pid = _createDefaultProgram(TARGET_BUDGET, PER_CLIP_CAP, MAX_DEV_BPS);
+
+        (externalEuint64 c1, bytes memory p1) = encryptUint64(CLIP_10K, address(vault), stranger);
+        vm.prank(stranger);
+        vm.expectRevert(ConfidentialAccumulationProgram.NotProgramOwner.selector);
+        vault.executeClip(pid, c1, p1);
+
+        vm.prank(stranger);
+        vm.expectRevert(ConfidentialAccumulationProgram.NotProgramOwner.selector);
+        vault.grantAuditor(pid, auditor, uint64(block.timestamp + 1 hours));
+
+        vm.prank(stranger);
+        vm.expectRevert(ConfidentialAccumulationProgram.NotProgramOwner.selector);
+        vault.revokeAuditor(pid);
+
+        vm.expectRevert(ConfidentialAccumulationProgram.ProgramNotFound.selector);
+        vault.getProgramMeta(999);
+
+        vm.expectRevert(ConfidentialAccumulationProgram.ProgramNotFound.selector);
+        vault.getProgramHandles(999);
+    }
+
+    function test_AuditorValidationErrors() public {
+        uint256 pid = _createDefaultProgram(TARGET_BUDGET, PER_CLIP_CAP, MAX_DEV_BPS);
+        uint64 futureExpiry = uint64(block.timestamp + 1 hours);
+
+        vm.prank(buyer);
+        vm.expectRevert(ConfidentialAccumulationProgram.InvalidAuditor.selector);
+        vault.grantAuditor(pid, address(0), futureExpiry);
+
+        vm.prank(buyer);
+        vm.expectRevert(ConfidentialAccumulationProgram.InvalidAuditor.selector);
+        vault.grantAuditor(pid, buyer, futureExpiry);
+
+        vm.prank(buyer);
+        vm.expectRevert(ConfidentialAccumulationProgram.InvalidExpiry.selector);
+        vault.grantAuditor(pid, auditor, uint64(block.timestamp));
+    }
+
+    function test_CreateProgramPreconditions() public {
+        address unapproved = vm.addr(0x7777);
+        TypedValue[] memory vals = new TypedValue[](3);
+        vals[0] = tvUint64(TARGET_BUDGET);
+        vals[1] = tvUint64(PER_CLIP_CAP);
+        vals[2] = tvUint64(MAX_DEV_BPS);
+        EncryptedInput memory ei = encryptValues(vals, address(vault), unapproved);
+        vm.prank(unapproved);
+        vm.expectRevert(ConfidentialAccumulationProgram.BuyerOperatorNotSet.selector);
+        vault.createProgram(
+            externalEuint64.wrap(ei._h[0]),
+            externalEuint64.wrap(ei._h[1]),
+            externalEuint64.wrap(ei._h[2]),
+            ei._ip
+        );
+
+        ConfidentialAccumulationProgram emptyVault =
+            new ConfidentialAccumulationProgram(address(cUsdc), address(cStock), address(oracle), desk);
+        assertFalse(emptyVault.deskInventoryReady(), "Empty vault should not be ready");
+        vm.prank(buyer);
+        cUsdc.setOperator(address(emptyVault), FOREVER);
+
+        EncryptedInput memory ei2 = encryptValues(vals, address(emptyVault), buyer);
+        vm.prank(buyer);
+        vm.expectRevert(ConfidentialAccumulationProgram.DeskInventoryNotFunded.selector);
+        emptyVault.createProgram(
+            externalEuint64.wrap(ei2._h[0]),
+            externalEuint64.wrap(ei2._h[1]),
+            externalEuint64.wrap(ei2._h[2]),
+            ei2._ip
+        );
+    }
+
+    function test_ClipSeqStartsAtZeroAndEmitsOneTwoThree() public {
+        uint256 pid = _createDefaultProgram(TARGET_BUDGET, PER_CLIP_CAP, MAX_DEV_BPS);
+        (,,,, uint64 seq0,) = vault.getProgramMeta(pid);
+        assertEq(seq0, 0, "clipSeq must start at 0 before first clip");
+
+        for (uint64 expected = 1; expected <= 3; expected++) {
+            (externalEuint64 c, bytes memory p) = encryptUint64(CLIP_10K, address(vault), buyer);
+            vm.prank(buyer);
+            vault.executeClip(pid, c, p);
+            (,,,, uint64 seqAfter,) = vault.getProgramMeta(pid);
+            assertEq(seqAfter, expected, "clipSeq mismatch after clip");
+        }
+    }
+
+    function test_ZeroClipAmount_SilentZeroFill() public {
+        uint256 pid = _createDefaultProgram(TARGET_BUDGET, PER_CLIP_CAP, MAX_DEV_BPS);
+        (externalEuint64 cZero, bytes memory pZero) = encryptUint64(0, address(vault), buyer);
+        vm.prank(buyer);
+        vault.executeClip(pid, cZero, pZero);
+
+        (,,, euint64 spentH, euint64 lastUsdcH, euint64 lastSharesH, ebool filledH) = vault.getProgramHandles(pid);
+        assertEq(decrypt(spentH, address(vault), buyerKey), 0);
+        assertEq(decrypt(lastUsdcH, address(vault), buyerKey), 0);
+        assertEq(decrypt(lastSharesH, address(vault), buyerKey), 0);
+        assertFalse(decrypt(filledH, address(vault), buyerKey));
+    }
+
+    function test_MultiBuyerIsolation() public {
+        uint256 buyer2Key = 0xB03E;
+        address buyer2 = vm.addr(buyer2Key);
+        cUsdc.mintEncrypted(buyer2, BUYER_USDC_SEED);
+        vm.prank(buyer2);
+        cUsdc.setOperator(address(vault), FOREVER);
+
+        uint256 pid1 = _createDefaultProgram(TARGET_BUDGET, PER_CLIP_CAP, MAX_DEV_BPS);
+
+        TypedValue[] memory vals2 = new TypedValue[](3);
+        vals2[0] = tvUint64(40_000 * 1e6);
+        vals2[1] = tvUint64(20_000 * 1e6);
+        vals2[2] = tvUint64(MAX_DEV_BPS);
+        EncryptedInput memory ei2 = encryptValues(vals2, address(vault), buyer2);
+        vm.prank(buyer2);
+        uint256 pid2 = vault.createProgram(
+            externalEuint64.wrap(ei2._h[0]),
+            externalEuint64.wrap(ei2._h[1]),
+            externalEuint64.wrap(ei2._h[2]),
+            ei2._ip
+        );
+
+        (externalEuint64 c1, bytes memory p1) = encryptUint64(CLIP_10K, address(vault), buyer);
+        vm.prank(buyer);
+        vault.executeClip(pid1, c1, p1);
+
+        (externalEuint64 c2, bytes memory p2) = encryptUint64(15_000 * 1e6, address(vault), buyer2);
+        vm.prank(buyer2);
+        vault.executeClip(pid2, c2, p2);
+
+        (,,, euint64 spent1,,,) = vault.getProgramHandles(pid1);
+        (,,, euint64 spent2,,,) = vault.getProgramHandles(pid2);
+        assertEq(decrypt(spent1, address(vault), buyerKey), CLIP_10K);
+        assertEq(decrypt(spent2, address(vault), buyer2Key), 15_000 * 1e6);
+        assertTrue(_expectDecryptReverts(spent2, address(vault), buyerKey), "Buyer 1 read Buyer 2 spend");
+        assertTrue(_expectDecryptReverts(spent1, address(vault), buyer2Key), "Buyer 2 read Buyer 1 spend");
+    }
+
+    function test_OracleAdminControls() public {
+        address newUpdater = vm.addr(0x09DB);
+        vm.prank(stranger);
+        vm.expectRevert(StockPriceOracle.Unauthorized.selector);
+        oracle.setUpdater(newUpdater);
+
+        vm.expectRevert(StockPriceOracle.InvalidAddress.selector);
+        oracle.setUpdater(address(0));
+
+        oracle.setUpdater(newUpdater);
+        assertEq(oracle.updater(), newUpdater);
+
+        vm.prank(stranger);
+        vm.expectRevert(StockPriceOracle.Unauthorized.selector);
+        oracle.setMaxStaleness(30 days);
+
+        vm.expectRevert(StockPriceOracle.InvalidStaleness.selector);
+        oracle.setMaxStaleness(0);
+
+        oracle.setMaxStaleness(30 days);
+        vm.prank(newUpdater);
+        oracle.setPrice(address(cStock), bytes32("NVDAb"), PRICE_NVDA_6);
+
+        vm.warp(block.timestamp + 29 days);
+        (uint64 pValid,) = oracle.getPrice(address(cStock));
+        assertEq(pValid, PRICE_NVDA_6);
+
+        vm.warp(block.timestamp + 1 days + 1);
+        vm.expectRevert();
+        oracle.getPrice(address(cStock));
+    }
+
+    /// forge-config: default.fuzz.runs = 24
+    function testFuzz_BudgetCapAndShareMathSafe(uint64 rawTarget, uint64 rawClip, uint64 rawPrice) public {
+        uint64 target = uint64(bound(rawTarget, 1e6, 50_000_000 * 1e6));
+        uint64 clip = uint64(bound(rawClip, 1e6, 50_000_000 * 1e6));
+        uint64 price6 = uint64(bound(rawPrice, 1e6, 10_000 * 1e6));
+
+        // Ensure fresh test balances large enough for the fuzzed clip
+        vm.prank(updater);
+        oracle.setPrice(address(cStock), bytes32("NVDAb"), price6);
+
+        uint256 pid = _createDefaultProgram(target, type(uint64).max, MAX_DEV_BPS);
+        (externalEuint64 encClip, bytes memory proof) = encryptUint64(clip, address(vault), buyer);
+        vm.prank(buyer);
+        vault.executeClip(pid, encClip, proof);
+
+        uint64 expShares = _expectedShares(clip, price6);
+        bool shouldFill = clip <= target && clip <= BUYER_USDC_SEED && expShares > 0 && expShares <= DESK_STOCK_SEED;
+
+        (,,, euint64 spentH, euint64 lastUsdcH, euint64 lastSharesH, ebool filledH) = vault.getProgramHandles(pid);
+        bool filled = decrypt(filledH, address(vault), buyerKey);
+        assertEq(filled, shouldFill, "Fuzz fill outcome mismatch");
+        assertEq(decrypt(spentH, address(vault), buyerKey), shouldFill ? clip : 0);
+        assertEq(decrypt(lastUsdcH, address(vault), buyerKey), shouldFill ? clip : 0);
+        assertEq(decrypt(lastSharesH, address(vault), buyerKey), shouldFill ? expShares : 0);
+        assertEq(
+            decrypt(cUsdc.confidentialBalanceOf(buyer), address(cUsdc), buyerKey),
+            shouldFill ? BUYER_USDC_SEED - clip : BUYER_USDC_SEED
+        );
+    }
+
+    /// forge-config: default.fuzz.runs = 24
+    function testFuzz_PriceDriftGuard(uint16 rawDriftBps, uint16 rawMaxDevBps) public {
+        uint64 driftBps = uint64(bound(rawDriftBps, 0, 2000));
+        uint64 maxDevBps = uint64(bound(rawMaxDevBps, 0, 1500));
+
+        uint256 pid = _createDefaultProgram(TARGET_BUDGET, PER_CLIP_CAP, maxDevBps);
+
+        uint64 movedPrice6 = uint64((uint256(PRICE_NVDA_6) * (10_000 + driftBps)) / 10_000);
+        vm.prank(updater);
+        oracle.setPrice(address(cStock), bytes32("NVDAb"), movedPrice6);
+
+        uint64 computedUpwardBps = movedPrice6 <= PRICE_NVDA_6
+            ? 0
+            : uint64(((uint256(movedPrice6 - PRICE_NVDA_6) * 10_000) + PRICE_NVDA_6 - 1) / PRICE_NVDA_6);
+        bool shouldFill = computedUpwardBps <= maxDevBps;
+
+        (externalEuint64 encClip, bytes memory proof) = encryptUint64(CLIP_10K, address(vault), buyer);
+        vm.prank(buyer);
+        vault.executeClip(pid, encClip, proof);
+
+        (,,, euint64 spentH,,, ebool filledH) = vault.getProgramHandles(pid);
+        assertEq(decrypt(filledH, address(vault), buyerKey), shouldFill, "Fuzz drift fill mismatch");
+        assertEq(decrypt(spentH, address(vault), buyerKey), shouldFill ? CLIP_10K : 0);
     }
 
     function _expectDecryptReverts(euint64 handle, address contractAddr, uint256 key) internal returns (bool) {

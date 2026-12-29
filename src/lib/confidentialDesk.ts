@@ -32,7 +32,7 @@ export const CONTRACTS = {
   USDC_MOCK: '0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC' as Address,
   CUSDC_MOCK: '0xbD875FBC6048461f703691793049Da082CeF9e78' as Address,
   STOCK_PRICE_ORACLE: '0xA14F5315c4A904373CA33dD0Bd8FBFF578956a44' as Address,
-  ACCUMULATION_VAULT: '0x97550E8418E12460FD6d6d518735eD5Fae207440' as Address,
+  ACCUMULATION_VAULT: '0xdc3266b43A87381189142C2436494C0826d93179' as Address,
   DESK_SELLER_ADDRESS: '0x7e38e157dDB06deEdb721DBA25A59E17c574AB6f' as Address,
 } as const;
 
@@ -63,12 +63,15 @@ export const cStockAbi = parseAbi([
 
 export const oracleAbi = parseAbi([
   'function getPrice(address token) view returns (uint64 price6, uint64 updatedAt)',
+  'function feeds(address token) view returns (uint64 price6, uint64 updatedAt, bytes32 symbol, bool active)',
+  'function maxStaleness() view returns (uint64)',
 ]);
 
 export const vaultAbi = parseAbi([
   'event ProgramCreated(uint256 indexed programId, address indexed owner, uint64 anchorPrice6)',
   'event ClipProcessed(uint256 indexed programId, address indexed owner, uint64 indexed clipSeq, uint64 oraclePrice6)',
   'function nextProgramId() view returns (uint256)',
+  'function deskInventoryReady() view returns (bool)',
   'function createProgram(bytes32 encTargetBudget, bytes32 encPerClipCap, bytes32 encMaxDeviationBps, bytes inputProof) returns (uint256 programId)',
   'function executeClip(uint256 programId, bytes32 encClipUsdc, bytes inputProof)',
   'function grantAuditor(uint256 programId, address auditor, uint64 expiresAt)',
@@ -79,11 +82,11 @@ export const vaultAbi = parseAbi([
 ]);
 
 export const VERIFIED_LIVE_EVIDENCE = {
-  verifiedAt: '2026-12-25T17:39:14.743Z',
-  oraclePriceFormatted: '141.38',
+  verifiedAt: '2026-12-29T18:16:17.292Z',
+  oraclePriceFormatted: '140.235',
   buyerAddress: '0xBaD325Ab629314358Ee25A82578B5DA63c099A9D',
   deskAddress: CONTRACTS.DESK_SELLER_ADDRESS,
-  createProgramTx: '0x7c8c261bcc7e9666f1cf820625990a87020d1c73b0f1632e786a8f344ac5e774',
+  createProgramTx: '0x8eaf1c11f5c4b46f223e274d1082ccabe399f43a7737e4733aa5077d5feb4cdb',
   sourcify: [
     {
       name: 'MockNVDAB (mNVDAB)',
@@ -104,9 +107,9 @@ export const VERIFIED_LIVE_EVIDENCE = {
       status: 'exact_match',
     },
     {
-      name: 'ConfidentialAccumulationProgram',
+      name: 'ConfidentialAccumulationProgram (V2)',
       address: CONTRACTS.ACCUMULATION_VAULT,
-      jobId: 'ddc62528-0cd3-4fcc-a99d-89e7644164eb',
+      jobId: '8135cfd6-980c-434c-b92b-ba64fcad9d75',
       status: 'exact_match',
     },
   ],
@@ -114,34 +117,46 @@ export const VERIFIED_LIVE_EVIDENCE = {
     {
       step: 1,
       label: 'Step 1 ($10,000)',
-      hiddenOutcome: 'Bought shares',
+      hiddenOutcome: 'Bought shares ($10K / $25K)',
       outcomeTone: 'fill' as const,
-      gasUsed: '1,731,385',
-      logCount: 72,
-      txHash: '0x5f3fe946d96557962ffca1cd3282d10e38a4d4cd1fa424c984340d1819fa8677',
-      blockNumber: '150576399',
+      gasUsed: '1,741,255',
+      logCount: 74,
+      txHash: '0xfe130550fcfef098313420628b295b46f468a601337af80645f2a233f378000f',
+      blockNumber: '151347751',
     },
     {
       step: 2,
       label: 'Step 2 ($10,000)',
       hiddenOutcome: 'Bought shares ($20K / $25K)',
       outcomeTone: 'fill' as const,
-      gasUsed: '1,733,397',
-      logCount: 72,
-      txHash: '0x3332e576eb0191f9ae5347dac0a090571418df84d3c8972824520ec83fd21943',
-      blockNumber: '150576422',
+      gasUsed: '1,743,267',
+      logCount: 74,
+      txHash: '0x0ea034c33a42d36236e582050275093cd48023d75fa7eabb146396ab9d1f7a4b',
+      blockNumber: '151347777',
     },
     {
       step: 3,
       label: 'Step 3 ($10,000)',
       hiddenOutcome: 'Silent zero-fill (over $25K cap)',
       outcomeTone: 'skip' as const,
-      gasUsed: '1,733,409',
-      logCount: 72,
-      txHash: '0xc8157d097efd46f772a413cad8a158fc3ba4ee2391c0960783f21d4e696b2091',
-      blockNumber: '150576444',
+      gasUsed: '1,743,267',
+      logCount: 74,
+      txHash: '0x08ce8152783e7d292609b04bcbca6319df5bcb1d4117b4276c41e84a95df3ae4',
+      blockNumber: '151347800',
     },
   ],
+  priceDriftProof: {
+    programId: '2',
+    anchorPrice: '$140.235',
+    bumpedPrice: '$144.442',
+    bumpPct: '+3.00%',
+    hiddenCapPct: '2.00%',
+    reportedSpend: '$0',
+    gasUsed: '1,741,807',
+    logCount: 74,
+    txHash: '0x2462c0cbea5344d4dd145464de0e2e98ef8dbb6d99d34a7c11699846e82ab9b8',
+    blockNumber: '151347848',
+  },
   decryptedSummary: {
     targetBudget: '$25,000',
     perClipCap: '$15,000',
@@ -150,22 +165,22 @@ export const VERIFIED_LIVE_EVIDENCE = {
     lastClipUsdc: '$0',
     lastClipShares: '0',
     lastClipFilled: 'No (silent skip)',
-    buyerCUsdc: '$80,000',
-    buyerCNvdab: '1,141.462724',
+    buyerCUsdc: '$60,000',
+    buyerCNvdab: '1,284.080472',
   },
   strangerRefusal: {
-    address: '0xe639a8e17d4B2a490d11247036cE4FeDB7d28bf8',
+    address: '0x7e7fE6A13b1E9A43Ed90B3b088886848B26a7Fa5',
     errorName: 'NotEntitledError',
     errorCode: 'NOT_ENTITLED',
   },
   threeWalletAclProof: {
-    verifiedAt: '2026-12-25T18:28:06.848Z',
-    auditorAddress: '0x3D8B2EDCA093906618a03E311222e9b70A119FE6',
-    strangerAddress: '0xf476681D0F1d1ab1fca502A44441ACC5738f35AA',
-    grantAuditorTx: '0xadfe1d74224cbe302ea8922d22f14d4a5dc06e2ada8eb774522033b206dcd542',
-    grantAuditorBlock: '150582433',
-    revokeAuditorTx: '0x2e12fd4179552cc01e382e6ba416e431390d84d695237d5900a36f5d96bb6fc5',
-    revokeAuditorBlock: '150582984',
+    verifiedAt: '2026-12-29T18:19:13.834Z',
+    auditorAddress: '0x9BFD67B72f7a838532fd6779BF0d7F3822626Ea2',
+    strangerAddress: '0xc74928d62E522fdb170E302b110C13698582f211',
+    grantAuditorTx: '0xe3da31234d8342422a52dfc96d65ec750f2d65ed7faa0916b8f6ecdbcfc1e4ce',
+    grantAuditorBlock: '151348241',
+    revokeAuditorTx: '0xea4ec18f76be2c741dccc1ff92ffe4d935d52ecb6783352b174981bd8069f2c4',
+    revokeAuditorBlock: '151348277',
     rotatedHandleCount: 7,
     permittedCount: 6,
     permittedTotal: 6,
@@ -173,14 +188,14 @@ export const VERIFIED_LIVE_EVIDENCE = {
     refusedTotal: 6,
   },
   foundry: {
-    passed: 12,
+    passed: 24,
     failed: 0,
     globalLimit: 20_000_000,
     depthLimit: 5_000_000,
     hcu: [
       { action: 'Create buying plan', global: 2_033_288, depth: 381_032 },
-      { action: 'Buying step (filled)', global: 5_124_352, depth: 3_148_064 },
-      { action: 'Buying step (silent skip)', global: 5_124_352, depth: 3_148_064 },
+      { action: 'Buying step (filled)', global: 5_298_352, depth: 3_173_064 },
+      { action: 'Buying step (silent skip)', global: 5_298_352, depth: 3_173_064 },
       { action: 'Revoke auditor & rotate codes', global: 820_032, depth: 133_000 },
     ],
   },
@@ -189,6 +204,8 @@ export const VERIFIED_LIVE_EVIDENCE = {
 export interface LiveChainSnapshot {
   oraclePriceFormatted: string;
   oracleUpdatedAt: number;
+  oracleMaxStaleness: number;
+  oracleIsStale: boolean;
   totalPlans: number;
   deskOperatorReady: boolean;
   plan1Active: boolean;
@@ -281,12 +298,17 @@ export function createReadOnlyPublicClient(): PublicClient {
 export async function readLiveChainSnapshot(
   publicClient: PublicClient,
 ): Promise<LiveChainSnapshot> {
-  const [priceTuple, nextId, deskOperatorTuple, meta, handles] = await Promise.all([
+  const [feedTuple, maxStalenessRaw, nextId, deskReady, meta, handles] = await Promise.all([
     publicClient.readContract({
       address: CONTRACTS.STOCK_PRICE_ORACLE,
       abi: oracleAbi,
-      functionName: 'getPrice',
+      functionName: 'feeds',
       args: [CONTRACTS.CONFIDENTIAL_NVDAB],
+    }),
+    publicClient.readContract({
+      address: CONTRACTS.STOCK_PRICE_ORACLE,
+      abi: oracleAbi,
+      functionName: 'maxStaleness',
     }),
     publicClient.readContract({
       address: CONTRACTS.ACCUMULATION_VAULT,
@@ -294,10 +316,9 @@ export async function readLiveChainSnapshot(
       functionName: 'nextProgramId',
     }),
     publicClient.readContract({
-      address: CONTRACTS.CONFIDENTIAL_NVDAB,
-      abi: cStockAbi,
-      functionName: 'isOperator',
-      args: [CONTRACTS.DESK_SELLER_ADDRESS, CONTRACTS.ACCUMULATION_VAULT],
+      address: CONTRACTS.ACCUMULATION_VAULT,
+      abi: vaultAbi,
+      functionName: 'deskInventoryReady',
     }),
     publicClient.readContract({
       address: CONTRACTS.ACCUMULATION_VAULT,
@@ -313,15 +334,22 @@ export async function readLiveChainSnapshot(
     }),
   ]);
 
+  const updatedAt = Number(feedTuple[1]);
+  const maxStaleness = Number(maxStalenessRaw);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const oracleIsStale = !feedTuple[3] || updatedAt === 0 || nowSec > updatedAt + maxStaleness;
+
   return {
-    oraclePriceFormatted: formatUnits(priceTuple[0], 6),
-    oracleUpdatedAt: Number(priceTuple[1]),
+    oraclePriceFormatted: formatUnits(feedTuple[0], 6),
+    oracleUpdatedAt: updatedAt,
+    oracleMaxStaleness: maxStaleness,
+    oracleIsStale,
     totalPlans: Math.max(0, Number(nextId) - 1),
-    deskOperatorReady: Boolean(deskOperatorTuple[0]),
+    deskOperatorReady: Boolean(deskReady),
     plan1Owner: meta[0],
     plan1Auditor: meta[1],
     plan1AuditorExpiresAt: Number(meta[2]),
-    plan1ClipCount: Math.max(0, Number(meta[4]) - 1),
+    plan1ClipCount: Number(meta[4]),
     plan1Active: meta[5],
     plan1Handles: {
       targetBudget: handles[0],

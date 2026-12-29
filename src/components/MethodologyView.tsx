@@ -14,6 +14,7 @@ import {
   shortHex,
   type LiveChainSnapshot,
 } from '../lib/confidentialDesk.ts';
+import { formatRelativeAge } from '../lib/leakSimulator.ts';
 
 export function MethodologyView() {
   const [health, setHealth] = useState<AdapterHealthResponse | null>(null);
@@ -99,27 +100,40 @@ export function MethodologyView() {
           <div className="cd-telemetry-grid">
             <div className="cd-stat">
               <span className="cd-stat-label">Nvidia reference price</span>
-              <strong className="cd-stat-val tabular">
-                ${snapshot?.oraclePriceFormatted ?? VERIFIED_LIVE_EVIDENCE.oraclePriceFormatted}
-              </strong>
-              <span className="cd-stat-note">Practice price board</span>
+              <div className="cd-stat-row-inline">
+                <strong className="cd-stat-val tabular">
+                  ${snapshot?.oraclePriceFormatted ?? VERIFIED_LIVE_EVIDENCE.oraclePriceFormatted}
+                </strong>
+                {snapshot && (
+                  <span
+                    className={`cd-fresh-pill ${snapshot.oracleIsStale ? 'stale' : 'fresh'}`}
+                  >
+                    {snapshot.oracleIsStale ? 'Needs refresh' : 'Fresh'}
+                  </span>
+                )}
+              </div>
+              <span className="cd-stat-note">
+                {snapshot
+                  ? `Updated ${formatRelativeAge(snapshot.oracleUpdatedAt)}`
+                  : 'Practice price board'}
+              </span>
             </div>
             <div className="cd-stat">
-              <span className="cd-stat-label">Active buying plans</span>
-              <strong className="cd-stat-val tabular">{snapshot?.totalPlans ?? 1}</strong>
-              <span className="cd-stat-note">Live on Chain 97</span>
+              <span className="cd-stat-label">Total buying plans</span>
+              <strong className="cd-stat-val tabular">{snapshot?.totalPlans ?? 2}</strong>
+              <span className="cd-stat-note">Live on V2 Vault (Chain 97)</span>
             </div>
             <div className="cd-stat">
-              <span className="cd-stat-label">Seller Desk wallet</span>
+              <span className="cd-stat-label">Seller Desk inventory</span>
               <strong className="cd-stat-val cd-ok">
-                {snapshot?.deskOperatorReady ?? true ? 'Funded & Ready' : 'Not Approved'}
+                {snapshot?.deskOperatorReady ?? true ? 'Funded & Atomic' : 'Empty'}
               </strong>
-              <span className="cd-stat-note">50,000 wrapped cNVDAB</span>
+              <span className="cd-stat-note">Held inside vault</span>
             </div>
             <div className="cd-stat">
               <span className="cd-stat-label">Verified contracts</span>
               <strong className="cd-stat-val cd-ok">4 / 4 exact match</strong>
-              <span className="cd-stat-note">Sourcify verified</span>
+              <span className="cd-stat-note">Sourcify + 24/24 tests</span>
             </div>
           </div>
         </div>
@@ -190,7 +204,7 @@ export function MethodologyView() {
         <div className="cd-proof-summary">
           <div>
             <span>Step 2 vs. Step 3 fee gap:</span>{' '}
-            <strong className="tabular">12 gas (0.0007%)</strong>
+            <strong className="tabular cd-ok">0 gas (exact match)</strong>
           </div>
           <div>
             <span>Unlocked total spent:</span>{' '}
@@ -210,6 +224,67 @@ export function MethodologyView() {
             <strong className="tabular">
               {VERIFIED_LIVE_EVIDENCE.decryptedSummary.buyerCUsdc} cUSDCMock
             </strong>
+          </div>
+        </div>
+
+        {/* Live Price-Rise Guard Proof (Plan #2) */}
+        <div className="cd-drift-strip">
+          <div>
+            <strong>Live Price-Rise Guard Proof (Plan #{VERIFIED_LIVE_EVIDENCE.priceDriftProof.programId}):</strong>{' '}
+            Oracle jumped{' '}
+            <strong className="tabular">{VERIFIED_LIVE_EVIDENCE.priceDriftProof.bumpPct}</strong> (
+            {VERIFIED_LIVE_EVIDENCE.priceDriftProof.anchorPrice} →{' '}
+            {VERIFIED_LIVE_EVIDENCE.priceDriftProof.bumpedPrice}) above the hidden{' '}
+            <strong>{VERIFIED_LIVE_EVIDENCE.priceDriftProof.hiddenCapPct}</strong> rule → silent{' '}
+            <strong>{VERIFIED_LIVE_EVIDENCE.priceDriftProof.reportedSpend}</strong> skip with{' '}
+            <strong>{VERIFIED_LIVE_EVIDENCE.priceDriftProof.logCount} logs</strong>.
+          </div>
+          <a
+            href={bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.priceDriftProof.txHash)}
+            target="_blank"
+            rel="noreferrer"
+            className="cd-tx-link mono"
+          >
+            <span>{shortHex(VERIFIED_LIVE_EVIDENCE.priceDriftProof.txHash, 10, 6)}</span>
+            <ExternalLink size={12} />
+          </a>
+        </div>
+      </section>
+
+      {/* Why Persistent State Beats Single-Order Privacy */}
+      <section className="card cd-section" aria-labelledby="pl-compare-title">
+        <h3 id="pl-compare-title" className="cd-card-title">
+          How StockLedger Compares
+        </h3>
+        <p className="cd-card-sub">
+          Hiding one order for half a second is not enough when shallow pools force you to buy in
+          multiple steps.
+        </p>
+        <div className="cd-compare-wrap">
+          <div className="cd-compare-col">
+            <span className="cd-compare-kicker">Public BNB Pool</span>
+            <h4>Everything Visible</h4>
+            <p>
+              Watchers see your order waiting, your trade size, and your growing stock balance after
+              every step.
+            </p>
+          </div>
+          <div className="cd-compare-col">
+            <span className="cd-compare-kicker">Private Route / Sealed Batch</span>
+            <h4>Hidden Until It Lands</h4>
+            <p>
+              Tools like private submission routes or 300ms sealed batches (e.g., Unison) hide one
+              order briefly — but your growing balance still turns public after Step 1 settles.
+            </p>
+          </div>
+          <div className="cd-compare-col highlight">
+            <span className="cd-compare-kicker">StockLedger Private Buy (Zama)</span>
+            <h4>Hidden Across Every Step</h4>
+            <p>
+              Your total budget, step limit, price-rise cap, running spend, and buy-vs-skip result
+              stay locked on-chain between steps — with identical public receipt lines and 0 gas
+              variance.
+            </p>
           </div>
         </div>
       </section>
@@ -394,9 +469,14 @@ export function MethodologyView() {
               (this practice desk uses clean 6-decimal practice stock).
             </li>
             <li>
-              <strong>Testnet practice setup:</strong> Price board and Desk seller inventory are
-              practice mocks synced from StockLedger feeds. Real-money launch replaces them with
-              live automated price feeds.
+              <strong>Atomic Desk inventory (V2 fix):</strong> The vault holds Desk practice shares
+              directly and checks stock availability inside encrypted math before pulling a single
+              buyer dollar, so a buyer can never pay dollars for zero shares.
+            </li>
+            <li>
+              <strong>Testnet practice setup:</strong> Price board (synced from live Yahoo Finance
+              quotes) and Desk seller inventory are practice mocks. Real-money launch replaces the
+              updater with automated Chainlink Data Streams or Pyth feeds.
             </li>
             <li>
               <strong>Underlying issuer freeze risk:</strong> Private wrappers still inherit freeze

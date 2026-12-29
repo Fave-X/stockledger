@@ -28,6 +28,23 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [motionEnabled, setMotionEnabled] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(false);
+  const [handoffStock, setHandoffStock] = useState<string | null>(null);
+
+  const handleNavigate = useCallback((section: NavSection, stockSymbol?: string) => {
+    setActiveSection(section);
+    if (section === 'confidential') {
+      setHandoffStock(stockSymbol ?? null);
+    } else if (
+      section === 'overview' ||
+      section === 'execution' ||
+      section === 'underlying' ||
+      section === 'issuers' ||
+      section === 'chains'
+    ) {
+      setExplorerOpen(true);
+    }
+  }, []);
 
   const loadData = useCallback(async (force = false) => {
     setLoading(true);
@@ -59,7 +76,7 @@ export function App() {
       >
         <Sidebar
           activeSection={activeSection}
-          onSelectSection={setActiveSection}
+          onSelectSection={(s) => handleNavigate(s)}
           liveCount={
             overview ? overview.summary.liveCount + overview.summary.partialCount : 0
           }
@@ -68,12 +85,14 @@ export function App() {
           onToggleMotion={() => setMotionEnabled((v) => !v)}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+          explorerOpen={explorerOpen}
+          onToggleExplorer={() => setExplorerOpen((v) => !v)}
         />
 
         <main className="workspace">
           <TopBar
             activeSection={activeSection}
-            onSelectSection={setActiveSection}
+            onSelectSection={(s) => handleNavigate(s)}
             summary={overview?.summary ?? null}
             lastUpdated={overview?.lastUpdated ?? null}
             loading={loading}
@@ -110,8 +129,10 @@ export function App() {
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               >
                 <ConfidentialDeskView
-                  onNavigate={setActiveSection}
+                  onNavigate={handleNavigate}
                   motionEnabled={motionEnabled}
+                  handoffStock={handoffStock}
+                  onDismissHandoff={() => setHandoffStock(null)}
                 />
               </motion.div>
             )}
@@ -124,7 +145,7 @@ export function App() {
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               >
-                <BnbMarketLeakLabView overview={overview} onNavigate={setActiveSection} />
+                <BnbMarketLeakLabView overview={overview} onNavigate={handleNavigate} />
               </motion.div>
             )}
 

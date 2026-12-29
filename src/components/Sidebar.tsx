@@ -2,6 +2,7 @@ import {
   BarChart3,
   Box,
   Building2,
+  ChevronDown,
   FileText,
   Layers,
   LayoutGrid,
@@ -34,19 +35,18 @@ interface SidebarProps {
   onToggleMotion: () => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
+  explorerOpen: boolean;
+  onToggleExplorer: () => void;
 }
 
-interface NavGroup {
-  heading: string;
-  items: {
-    id: NavSection;
-    label: string;
-    icon: typeof LayoutGrid;
-    matchIds?: NavSection[];
-  }[];
+interface NavItemDef {
+  id: NavSection;
+  label: string;
+  icon: typeof LayoutGrid;
+  matchIds?: NavSection[];
 }
 
-const NAV_GROUPS: NavGroup[] = [
+const CORE_GROUPS: { heading: string; items: NavItemDef[] }[] = [
   {
     heading: 'BUY PRIVATELY',
     items: [
@@ -55,26 +55,24 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    heading: 'EXPLORE STOCKS',
-    items: [
-      { id: 'overview', label: 'All Stocks', icon: LayoutGrid },
-      { id: 'execution', label: 'Trade Calculator', icon: Sliders },
-      { id: 'underlying', label: 'Compare Stocks', icon: Layers },
-      {
-        id: 'issuers',
-        label: 'Issuers & Chains',
-        icon: Building2,
-        matchIds: ['issuers', 'chains'],
-      },
-    ],
-  },
-  {
-    heading: 'INFO',
+    heading: 'VERIFY',
     items: [{ id: 'sources', label: 'Proofs & Limits', icon: FileText }],
   },
 ];
 
-const FLAT_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+const EXPLORER_ITEMS: NavItemDef[] = [
+  { id: 'overview', label: 'All Stocks', icon: LayoutGrid },
+  { id: 'execution', label: 'Trade Calculator', icon: Sliders },
+  { id: 'underlying', label: 'Compare Stocks', icon: Layers },
+  {
+    id: 'issuers',
+    label: 'Issuers & Chains',
+    icon: Building2,
+    matchIds: ['issuers', 'chains'],
+  },
+];
+
+const CORE_FLAT_ITEMS = CORE_GROUPS.flatMap((g) => g.items);
 
 export function Sidebar({
   activeSection,
@@ -85,7 +83,14 @@ export function Sidebar({
   onToggleMotion,
   collapsed,
   onToggleCollapse,
+  explorerOpen,
+  onToggleExplorer,
 }: SidebarProps) {
+  const isExplorerSectionActive = EXPLORER_ITEMS.some((item) =>
+    item.matchIds ? item.matchIds.includes(activeSection) : activeSection === item.id,
+  );
+  const showExplorerItems = explorerOpen || isExplorerSectionActive;
+
   return (
     <>
       <aside
@@ -122,7 +127,7 @@ export function Sidebar({
             </button>
           </div>
 
-          {NAV_GROUPS.map((group, groupIdx) => (
+          {CORE_GROUPS.map((group, groupIdx) => (
             <div key={group.heading} className="sidebar-section">
               {!collapsed ? (
                 <div className="sidebar-label">{group.heading}</div>
@@ -157,6 +162,77 @@ export function Sidebar({
               })}
             </div>
           ))}
+
+          {/* Secondary Multi-Chain Research Tools (Collapsible) */}
+          <div className="sidebar-section">
+            {!collapsed ? (
+              <>
+                <button
+                  type="button"
+                  className="sidebar-explorer-toggle"
+                  onClick={onToggleExplorer}
+                  aria-expanded={showExplorerItems}
+                >
+                  <span>MARKET EXPLORER</span>
+                  <span className="sidebar-explorer-meta">
+                    <span>4</span>
+                    <ChevronDown
+                      size={13}
+                      style={{
+                        transform: showExplorerItems ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 160ms ease',
+                      }}
+                    />
+                  </span>
+                </button>
+                {showExplorerItems && (
+                  <div className="sidebar-explorer-items">
+                    {EXPLORER_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = item.matchIds
+                        ? item.matchIds.includes(activeSection)
+                        : activeSection === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`nav-item ${isActive ? 'active' : ''}`}
+                          onClick={() => onSelectSection(item.id)}
+                          aria-label={item.label}
+                        >
+                          {isActive && (
+                            <motion.span
+                              layoutId="sidebar-active-pill"
+                              className="nav-active-bg"
+                              transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                            />
+                          )}
+                          <Icon size={15} strokeWidth={1.8} />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="sidebar-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={`nav-item ${isExplorerSectionActive ? 'active' : ''}`}
+                  onClick={() => {
+                    onToggleCollapse();
+                    if (!explorerOpen) onToggleExplorer();
+                  }}
+                  title="Market Explorer (4 tools)"
+                  aria-label="Market Explorer"
+                >
+                  <LayoutGrid size={16} strokeWidth={1.8} />
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="sidebar-footer">
@@ -191,7 +267,7 @@ export function Sidebar({
         </div>
       </aside>
 
-      {/* Mobile compact header bar */}
+      {/* Mobile compact header bar (3 focused core tabs + All Stocks) */}
       <div className="mobile-nav">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div className="brand-badge" style={{ width: 26, height: 26 }}>
@@ -203,7 +279,7 @@ export function Sidebar({
           </span>
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
-          {FLAT_ITEMS.map((item) => {
+          {[...CORE_FLAT_ITEMS, EXPLORER_ITEMS[0]].map((item) => {
             const isActive = item.matchIds
               ? item.matchIds.includes(activeSection)
               : activeSection === item.id;

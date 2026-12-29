@@ -11,20 +11,18 @@ import {
   POOL_CONCENTRATION_SNAPSHOT,
   type BnbFlagshipRow,
 } from '../data/poolConcentrationSnapshot.ts';
+import {
+  COPY_REACTIONS,
+  ORDER_PRESETS,
+  simulateFiveStepBuy,
+} from '../lib/leakSimulator.ts';
 import type { OverviewResponse } from '../../shared/types.ts';
 import type { NavSection } from './Sidebar.tsx';
 
 interface BnbMarketLeakLabViewProps {
   overview: OverviewResponse | null;
-  onNavigate: (section: NavSection) => void;
+  onNavigate: (section: NavSection, handoffStock?: string) => void;
 }
-
-const ORDER_PRESETS = [50_000, 100_000, 250_000, 500_000, 1_000_000];
-const COPY_REACTIONS = [
-  { id: '0', label: '0% (pool size impact only)', perStepPct: 0 },
-  { id: '1.5', label: '1.5% price jump per step', perStepPct: 1.5 },
-  { id: '3', label: '3.0% price jump per step', perStepPct: 3.0 },
-];
 
 function fmtUsd(value: number, compact = false): string {
   if (!Number.isFinite(value)) return '—';
@@ -39,12 +37,6 @@ function fmtUsd(value: number, compact = false): string {
 function shortAddr(addr: string): string {
   if (!addr || addr.length < 12) return addr;
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-}
-
-function computePoolImpactPct(tradeUsd: number, poolLiquidityUsd: number): number | null {
-  if (poolLiquidityUsd < 100) return null;
-  const oneSide = poolLiquidityUsd / 2;
-  return (tradeUsd / (oneSide + tradeUsd)) * 100;
 }
 
 export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabViewProps) {
@@ -91,53 +83,12 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
 
   const sim = useMemo(() => {
     if (!activeStock) return null;
-    const topLiq = activeStock.topPoolLiquidityUsd;
-    const oneShotImpactPct = computePoolImpactPct(orderSizeUsd, topLiq);
-    const oneShotExtraUsd =
-      oneShotImpactPct !== null ? (oneShotImpactPct / 100) * orderSizeUsd : null;
-
-    const clipUsd = orderSizeUsd / 5;
-    const baseClipImpactPct = computePoolImpactPct(clipUsd, topLiq) ?? 0;
-
-    const oneShotPoolTooSmall = orderSizeUsd > topLiq;
-    const clipPoolTooSmall = clipUsd > topLiq / 2;
-
-    const steps = [1, 2, 3, 4, 5].map((stepNum) => {
-      const publicBalanceAfter = clipUsd * stepNum;
-      const copyDriftPct = stepNum === 1 ? 0 : reaction.perStepPct * (stepNum - 1);
-      const retainedFraction =
-        (1 - baseClipImpactPct / 100) * (1 / (1 + copyDriftPct / 100));
-      const stepTotalPenaltyPct = Math.min(99.99, (1 - retainedFraction) * 100);
-      const stepExtraUsd = (stepTotalPenaltyPct / 100) * clipUsd;
-      const copyOnlyLostFraction = 1 - 1 / (1 + copyDriftPct / 100);
-      return {
-        stepNum,
-        clipUsd,
-        publicBalanceAfter,
-        copyDriftPct,
-        baseClipImpactPct,
-        stepTotalPenaltyPct,
-        stepExtraUsd,
-        copyOnlyExtraUsd: copyOnlyLostFraction * clipUsd,
-      };
-    });
-
-    const fiveStepPublicExtraUsd = steps.reduce((acc, s) => acc + s.stepExtraUsd, 0);
-    const fiveStepPublicPenaltyPct = (fiveStepPublicExtraUsd / orderSizeUsd) * 100;
-    const copyTradeOnlyLeakUsd = steps.reduce((acc, s) => acc + s.copyOnlyExtraUsd, 0);
-
-    return {
-      oneShotImpactPct,
-      oneShotExtraUsd,
-      oneShotPoolTooSmall,
-      clipPoolTooSmall,
-      clipUsd,
-      baseClipImpactPct,
-      steps,
-      fiveStepPublicExtraUsd,
-      fiveStepPublicPenaltyPct,
-      copyTradeOnlyLeakUsd,
-    };
+    return simulateFiveStepBuy(
+      orderSizeUsd,
+      activeStock.topPoolLiquidityUsd,
+      reaction.perStepPct,
+      5,
+    );
   }, [activeStock, orderSizeUsd, reaction.perStepPct]);
 
   const maxBucketPct = Math.max(1, ...snapshot.buckets.map((b) => b.sharePct));
@@ -172,7 +123,7 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
             <button
               type="button"
               className="cta-obsidian bl-lime-cta"
-              onClick={() => onNavigate('confidential')}
+              onClick={() => onNavigate('confidential', activeStock?.symbol)}
             >
               <span>Open Private Buy Desk</span>
               <ArrowRight size={14} />
@@ -317,7 +268,7 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
             <button
               type="button"
               className="cta-obsidian"
-              onClick={() => onNavigate('confidential')}
+              onClick={() => onNavigate('confidential', activeStock.symbol)}
             >
               <span>Try Private Buy</span>
               <span className="cta-lime-badge">
@@ -464,7 +415,7 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
                       {fmtUsd(s.stepExtraUsd)}
                     </td>
                     <td>
-                      <span className="cd-pill-ok">Hidden · 72 logs</span>
+                      <span className="cd-pill-ok">Hidden · 74 logs</span>
                     </td>
                   </tr>
                 ))}

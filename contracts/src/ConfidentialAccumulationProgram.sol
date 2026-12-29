@@ -17,6 +17,12 @@ interface IConfidentialUsdc {
  * @dev Exact live ABI for OpenZeppelin v0.6.0-rc.0 `ERC7984ERC20Wrapper` (`ConfidentialNVDAB`).
  */
 interface IConfidentialStock {
+    function confidentialBalanceOf(address account) external view returns (euint64);
+    function confidentialTransfer(
+        address to,
+        externalEuint64 encryptedAmount,
+        bytes calldata inputProof
+    ) external returns (euint64);
     function confidentialTransferFrom(
         address from,
         address to,
@@ -28,16 +34,20 @@ interface IConfidentialStock {
 
 /**
  * @title ConfidentialAccumulationProgram
- * @notice Persistent-state confidential multi-clip equity accumulation desk.
+ * @notice Persistent-state confidential multi-clip equity accumulation desk (V2).
  * @dev Honest architecture & security properties:
- *      - Operates strictly on pre-shielded `cUSDCMock` (buyer) and a separate
- *        pre-funded OTC/issuer `desk` wallet holding wrapped `cNVDAB` (zero minting
- *        out of thin air). Wrapping/unwrapping reveals amounts publicly outside
- *        this contract's boundary.
+ *      - Operates strictly on pre-shielded `cUSDCMock` (buyer) and vault-held
+ *        Desk inventory of real wrapped `cNVDAB` (zero minting out of thin air).
+ *        Wrapping/unwrapping reveals amounts publicly outside this contract's boundary.
+ *      - Atomic settlement safety: every buying step checks the vault's encrypted
+ *        `cNVDAB` balance (`shares <= vaultStockBal`) BEFORE moving a single buyer
+ *        dollar, so a buyer can never pay `cUSDCMock` and receive 0 shares if Desk
+ *        inventory runs low. Unused Desk shares can be withdrawn via `withdrawDeskInventory`.
  *      - Reference prices are read exclusively from `StockPriceOracle` using
  *        plaintext divisors (`FHE.div(euint128, uint128)`), never caller calldata.
  *      - Warm-slot pre-initialization runs inside `createProgram` so subsequent
  *        filled and skipped clips exhibit identical gas and identical event logs.
+ *      - `clipSeq` starts at 0 and increments to 1, 2, 3... as each clip is processed.
  *      - Accumulators are salted with a non-zero random 32-bit offset (`spendSalt`)
  *        to prevent deterministic handle-collision leaks against token balance handles.
  *      - Auditor revocation rotates all 7 user-facing handles (`+ 0` / `xor false`)
@@ -85,13 +95,15 @@ contract ConfidentialAccumulationProgram is ZamaMultiChainConfig {
     event ProgramClosed(uint256 indexed programId, address indexed owner);
     event AuditorGranted(uint256 indexed programId, address indexed auditor, uint64 expiresAt);
     event AuditorRevoked(uint256 indexed programId, address indexed previousAuditor);
+    event DeskInventoryWithdrawn(address indexed desk);
 
     error InvalidAddress();
     error ProgramNotFound();
     error NotProgramOwner();
+    error NotDesk();
     error ProgramInactive();
     error BuyerOperatorNotSet();
-    error DeskOperatorNotSet();
+    error DeskInventoryNotFunded();
     error InvalidAuditor();
     error InvalidExpiry();
 
@@ -110,6 +122,18 @@ contract ConfidentialAccumulationProgram is ZamaMultiChainConfig {
         desk = desk_;
     }
 
+    function deskInventoryReady() external view returns (bool) {
+        return FHE.isInitialized(cStock.confidentialBalanceOf(address(this)));
+    }
+
+    function withdrawDeskInventory(externalEuint64 encAmount, bytes calldata inputProof) external {
+        if (msg.sender != desk) revert NotDesk();
+        euint64 amount = FHE.fromExternal(encAmount, inputProof);
+        FHE.allowTransient(amount, address(cStock));
+        cStock.confidentialTransfer(desk, externalEuint64.wrap(euint64.unwrap(amount)), "");
+        emit DeskInventoryWithdrawn(desk);
+    }
+
     function createProgram(
         externalEuint64 encTargetBudget,
         externalEuint64 encPerClipCap,
@@ -117,8 +141,7 @@ contract ConfidentialAccumulationProgram is ZamaMultiChainConfig {
         bytes calldata inputProof
     ) external returns (uint256 programId) {
         if (!cUsdc.isOperator(msg.sender, address(this))) revert BuyerOperatorNotSet();
-        (bool deskOk,) = cStock.isOperator(desk, address(this));
-        if (!deskOk) revert DeskOperatorNotSet();
+        if (!FHE.isInitialized(cStock.confidentialBalanceOf(address(this)))) revert DeskInventoryNotFunded();
 
         (uint64 anchorPrice6,) = oracle.getPrice(address(cStock));
 
@@ -126,7 +149,7 @@ contract ConfidentialAccumulationProgram is ZamaMultiChainConfig {
         Program storage p = _programs[programId];
         p.owner = msg.sender;
         p.anchorPrice6 = anchorPrice6;
-        p.clipSeq = 1;
+        p.clipSeq = 0;
         p.active = true;
 
         _initProgramCiphertexts(p, msg.sender, encTargetBudget, encPerClipCap, encMaxDeviationBps, inputProof);
@@ -287,7 +310,7 @@ contract ConfidentialAccumulationProgram is ZamaMultiChainConfig {
         cUsdc.confidentialTransferFrom(owner, desk, warmZero);
 
         FHE.allowTransient(warmZero, address(cStock));
-        cStock.confidentialTransferFrom(desk, owner, externalEuint64.wrap(euint64.unwrap(warmZero)), "");
+        cStock.confidentialTransfer(owner, externalEuint64.wrap(euint64.unwrap(warmZero)), "");
     }
 
     function _computeSharesSafe(
@@ -323,7 +346,9 @@ contract ConfidentialAccumulationProgram is ZamaMultiChainConfig {
         uint64 upwardDriftBps
     ) internal returns (ebool canFill, euint64 execUsdc, euint64 execShares) {
         (euint64 shares, ebool sharesValid) = _computeSharesSafe(clipUsdc, oraclePrice6);
-        canFill = FHE.and(sharesValid, _checkClipRules(p, clipUsdc, upwardDriftBps));
+        euint64 vaultStockBal = cStock.confidentialBalanceOf(address(this));
+        ebool deskHasStock = FHE.isInitialized(vaultStockBal) ? FHE.le(shares, vaultStockBal) : FHE.asEbool(false);
+        canFill = FHE.and(FHE.and(sharesValid, deskHasStock), _checkClipRules(p, clipUsdc, upwardDriftBps));
         execUsdc = FHE.select(canFill, clipUsdc, FHE.asEuint64(0));
         execShares = FHE.select(canFill, shares, FHE.asEuint64(0));
     }
@@ -337,13 +362,12 @@ contract ConfidentialAccumulationProgram is ZamaMultiChainConfig {
         FHE.allowTransient(execUsdc, address(cUsdc));
         actualUsdc = cUsdc.confidentialTransferFrom(buyer, desk, execUsdc);
 
-        // Gate Desk share release on actual USDC payment arriving.
+        // Gate vault stock release on actual USDC payment arriving.
         ebool paidOk = FHE.and(canFill, FHE.eq(actualUsdc, execUsdc));
         euint64 gatedShares = FHE.select(paidOk, execShares, FHE.asEuint64(0));
 
         FHE.allowTransient(gatedShares, address(cStock));
-        actualShares = cStock.confidentialTransferFrom(
-            desk,
+        actualShares = cStock.confidentialTransfer(
             buyer,
             externalEuint64.wrap(euint64.unwrap(gatedShares)),
             ""

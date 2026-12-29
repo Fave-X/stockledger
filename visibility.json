@@ -3,13 +3,14 @@
   "track": "Zama — Confidential Onchain Finance (BNB Chain Privacy Hackathon)",
   "chainId": 97,
   "network": "BNB Smart Chain Testnet",
-  "updatedAt": "2026-12-25",
-  "coreThesis": "Private submission routes hide a trade until it lands on-chain. They do not hide your growing position afterwards. Encrypted math computes on persistent hidden state.",
+  "updatedAt": "2026-12-29",
+  "coreThesis": "Private submission routes and sealed-batch exchanges (like Unison) hide an order until it lands on-chain. They do not hide your growing position afterwards. Encrypted math computes on persistent hidden state.",
   "contracts": {
     "ConfidentialAccumulationProgram": {
-      "address": "0x97550E8418E12460FD6d6d518735eD5Fae207440",
+      "version": "v2-atomic-desk-inventory",
+      "address": "0xdc3266b43A87381189142C2436494C0826d93179",
       "sourcifyStatus": "exact_match",
-      "sourcifyJobId": "ddc62528-0cd3-4fcc-a99d-89e7644164eb",
+      "sourcifyJobId": "8135cfd6-980c-434c-b92b-ba64fcad9d75",
       "fields": [
         {
           "field": "owner",
@@ -49,7 +50,15 @@
           "publicOnBscScan": true,
           "encrypted": false,
           "whoCanRead": "Public",
-          "note": "Step counter incremented on every processed step, whether it bought shares or skipped silently."
+          "note": "Step counter starting at 0 and incrementing to 1, 2, 3... on every processed step, whether it bought shares or skipped silently."
+        },
+        {
+          "field": "deskInventoryReady() / withdrawDeskInventory()",
+          "solidityType": "view bool / desk-only external",
+          "publicOnBscScan": true,
+          "encrypted": false,
+          "whoCanRead": "Public boolean flag; balance stays encrypted inside vault",
+          "note": "V2 holds Desk cNVDAB inventory inside the vault so every clip atomically checks shares <= vaultStockBal before pulling buyer dollars."
         },
         {
           "field": "active",

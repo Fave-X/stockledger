@@ -21,9 +21,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const envPath = path.resolve(__dirname, "..", ".env");
 
-const RPC_URL = "https://data-seed-prebsc-1-s1.bnbchain.org:8545";
-const VAULT_ADDRESS = "0x97550E8418E12460FD6d6d518735eD5Fae207440";
-const PROGRAM_ID = 1n;
+const RPC_URL = process.env.BSC_TESTNET_RPC || "https://data-seed-prebsc-1-s1.bnbchain.org:8545";
+const VAULT_ADDRESS = process.env.VAULT_ADDRESS || "0xdc3266b43A87381189142C2436494C0826d93179";
+const PROGRAM_ID = BigInt(process.env.PROGRAM_ID || "1");
 const LEGACY_GAS_PRICE = parseGwei("1");
 
 const EXPECTED_TARGET = 25_000_000_000n;
