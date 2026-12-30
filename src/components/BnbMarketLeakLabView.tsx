@@ -3,6 +3,7 @@ import {
   BarChart3,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   ExternalLink,
   Shield,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import {
 } from '../lib/leakSimulator.ts';
 import type { OverviewResponse } from '../../shared/types.ts';
 import type { NavSection } from './Sidebar.tsx';
+import { TokenThumb } from './TokenThumb.tsx';
 
 interface BnbMarketLeakLabViewProps {
   overview: OverviewResponse | null;
@@ -50,7 +52,7 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
   const [reactionId, setReactionId] = useState<string>('1.5');
   const simRef = useRef<HTMLElement | null>(null);
 
-  const bnbRows: BnbFlagshipRow[] = useMemo(() => {
+  const bnbRows: Array<BnbFlagshipRow & { logo?: string }> = useMemo(() => {
     if (!overview) return snapshot.bnbFlagships;
     const liveMap = new Map(
       overview.tokens
@@ -59,12 +61,13 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
     );
     return snapshot.bnbFlagships.map((row) => {
       const live = liveMap.get(row.address.toLowerCase());
-      if (!live || live.priceUsd <= 0) return row;
+      if (!live) return row;
       const top = live.pools[0];
       return {
         ...row,
+        logo: live.logo,
         totalSupply: live.totalSupply > 0 ? live.totalSupply : row.totalSupply,
-        priceUsd: live.priceUsd,
+        priceUsd: live.priceUsd > 0 ? live.priceUsd : row.priceUsd,
         tradFiPriceUsd: live.tradFiPriceUsd ?? row.tradFiPriceUsd,
         spreadBps: live.spreadBps !== null ? Math.round(live.spreadBps) : row.spreadBps,
         issuedValueUsd: Math.round(live.issuedValueUsd || row.issuedValueUsd),
@@ -122,7 +125,7 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
           <div className="bl-controls-row">
             <button
               type="button"
-              className="cta-obsidian bl-lime-cta"
+              className="cd-secondary-btn"
               onClick={() => onNavigate('confidential', activeStock?.symbol)}
             >
               <span>Open Private Buy Desk</span>
@@ -155,8 +158,8 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
               Official BNB Chain Stocks
             </h3>
             <p className="bl-card-sub">
-              Locked strictly to each verified contract address so fake lookalike tokens never show
-              up.
+              Click any stock row to test its 5-step buying cost below. Fake lookalike tokens are
+              blocked by exact contract address.
             </p>
           </div>
           <span className="bl-verified-chip">
@@ -169,13 +172,13 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
           <table className="cd-table">
             <thead>
               <tr>
-                <th>Stock</th>
-                <th>Issuer &amp; Type</th>
+                <th>Company</th>
+                <th>Issuer</th>
                 <th style={{ textAlign: 'right' }}>Price</th>
                 <th style={{ textAlign: 'right' }}>vs. Wall St</th>
                 <th style={{ textAlign: 'right' }}>Biggest Pool</th>
                 <th style={{ textAlign: 'right' }}>24h Trades</th>
-                <th style={{ textAlign: 'right' }}>Action</th>
+                <th style={{ width: 28 }} aria-label="Select" />
               </tr>
             </thead>
             <tbody>
@@ -185,45 +188,69 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
                     ? '—'
                     : `${row.spreadBps > 0 ? '+' : ''}${(row.spreadBps / 100).toFixed(2)}%`;
                 const thinTop = row.topPoolLiquidityUsd < 10_000;
+                const displayName = row.name
+                  .replace(/\s+(bStock|Ondo Tokenized Stock|Tokenized Stock|Tokenized ETF)$/i, '')
+                  .trim();
+                const isSelected = row.id === activeStock?.id;
                 return (
-                  <tr key={row.id} className={row.id === activeStock?.id ? 'bl-highlight-row' : ''}>
+                  <tr
+                    key={row.id}
+                    className={`bl-row-clickable ${isSelected ? 'bl-highlight-row' : ''}`}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Test buying cost for ${displayName} (${row.symbol})`}
+                    onClick={() => jumpToSimulator(row.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        jumpToSimulator(row.id);
+                      }
+                    }}
+                  >
                     <td>
-                      <div className="bl-token-cell">
-                        <strong>{row.symbol}</strong>
-                        <span className="bl-muted">{row.name}</span>
-                        <a
-                          href={row.bscScanUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="cd-tx-link mono"
-                        >
-                          {shortAddr(row.address)} <ExternalLink size={10} />
-                        </a>
+                      <div className="bl-company-cell">
+                        <TokenThumb logo={row.logo} ticker={row.symbol} size={34} />
+                        <div className="bl-token-cell">
+                          <div className="bl-name-line">
+                            <strong>{displayName}</strong>
+                            <span className="bl-ticker-muted mono">{row.symbol}</span>
+                          </div>
+                          <a
+                            href={row.bscScanUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="cd-tx-link mono bl-addr-quiet"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {shortAddr(row.address)} <ExternalLink size={9} />
+                          </a>
+                        </div>
                       </div>
                     </td>
                     <td>
                       <div className="bl-issuer-cell">
                         <span>{row.issuerName}</span>
                         {row.isBep677Multiplier ? (
-                          <span className="bl-tag-mult">Dividend multiplier</span>
-                        ) : (
-                          <span className="bl-tag-std">Standard token</span>
-                        )}
+                          <span className="bl-muted">Dividend multiplier</span>
+                        ) : null}
                       </div>
                     </td>
                     <td className="tabular cd-wallet-nowrap" style={{ textAlign: 'right' }}>
                       <strong>${row.priceUsd.toFixed(2)}</strong>
                       {row.tradFiPriceUsd ? (
-                        <div className="bl-muted">Ref ${row.tradFiPriceUsd.toFixed(2)}</div>
+                        <div className="bl-muted">Wall St ${row.tradFiPriceUsd.toFixed(2)}</div>
                       ) : null}
                     </td>
                     <td className="tabular cd-wallet-nowrap" style={{ textAlign: 'right' }}>
                       {spreadText}
                     </td>
                     <td className="tabular cd-wallet-nowrap" style={{ textAlign: 'right' }}>
-                      <strong className={thinTop ? 'cd-warn' : ''}>
-                        {fmtUsd(row.topPoolLiquidityUsd, true)}
-                      </strong>
+                      <div className="bl-pool-cell">
+                        <strong className={thinTop ? 'cd-warn' : ''}>
+                          {fmtUsd(row.topPoolLiquidityUsd, true)}
+                        </strong>
+                        {thinTop && <span className="bl-thin-pill">Thin pool</span>}
+                      </div>
                       <div className="bl-muted">
                         {row.topPoolDex} · {row.poolCount} pools
                       </div>
@@ -232,13 +259,7 @@ export function BnbMarketLeakLabView({ overview, onNavigate }: BnbMarketLeakLabV
                       {fmtUsd(row.volume24hUsd, true)}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        className="bl-sim-btn"
-                        onClick={() => jumpToSimulator(row.id)}
-                      >
-                        Test Buy Cost
-                      </button>
+                      <ChevronRight size={16} className="bl-row-chevron" aria-hidden="true" />
                     </td>
                   </tr>
                 );

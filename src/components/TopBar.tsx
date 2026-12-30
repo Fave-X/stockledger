@@ -88,14 +88,13 @@ export function TopBar({
 
         <button
           type="button"
-          className="cta-obsidian"
+          className="topbar-refresh-btn"
           onClick={onRefresh}
           disabled={loading}
+          aria-label={loading ? 'Refreshing feeds' : 'Refresh feeds'}
         >
+          <RefreshCw size={14} strokeWidth={2} className={loading ? 'spin' : ''} />
           <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
-          <span className="cta-lime-badge">
-            <RefreshCw size={13} strokeWidth={2.4} className={loading ? 'spin' : ''} />
-          </span>
         </button>
       </div>
     </header>

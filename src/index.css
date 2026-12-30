@@ -1720,7 +1720,7 @@ button:focus:not(:focus-visible) {
 .cd-root {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .cd-hero {
@@ -2034,9 +2034,11 @@ button:focus:not(:focus-visible) {
 }
 
 .cd-clip-card.skip {
-  border-style: dashed;
-  border-color: #d9b15f;
-  background: #fffcf3;
+  border-style: solid;
+  border-width: 1.5px;
+  border-color: var(--accent-border);
+  background: var(--lime-soft);
+  box-shadow: 0 4px 16px rgba(29, 78, 216, 0.08);
 }
 
 .cd-clip-top {
@@ -2123,21 +2125,21 @@ button:focus:not(:focus-visible) {
 .cd-desk-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 20px;
   align-items: start;
 }
 
 .cd-evidence-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.92fr);
-  gap: 18px;
+  gap: 20px;
   align-items: start;
 }
 
 .cd-col {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .cd-step-head {
@@ -2462,7 +2464,7 @@ button:focus:not(:focus-visible) {
 .bl-root {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .bl-hero {
@@ -3301,4 +3303,364 @@ button:focus:not(:focus-visible) {
   .cd-compare-wrap {
     grid-template-columns: 1fr;
   }
+}
+
+/* ===========================================================
+   demo_1 & demo2 UX Polish: One Main Button, Stepper, Vault Card
+   =========================================================== */
+.topbar-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.topbar-refresh-btn:hover:not(:disabled) {
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+}
+
+.topbar-refresh-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+/* 4-Stage Visual Journey Stepper */
+.cd-stepper {
+  list-style: none;
+  margin: 6px 0 2px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cd-stepper-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cd-stepper-dot {
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+}
+
+.cd-stepper-item.active {
+  background: var(--lime-soft);
+  border-color: var(--accent-border);
+  color: var(--lime);
+}
+
+.cd-stepper-item.active .cd-stepper-dot {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #ffffff;
+}
+
+.cd-stepper-item.done {
+  background: var(--status-active-bg);
+  border-color: #a7f3d0;
+  color: var(--status-active);
+}
+
+.cd-stepper-item.done .cd-stepper-dot {
+  background: var(--status-active);
+  border-color: var(--status-active);
+  color: #ffffff;
+}
+
+/* Brushed-Silver Tactile Vault Centerpiece Card */
+.cd-vault-shell {
+  gap: 16px;
+}
+
+.cd-vault-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 20px 20px 18px;
+  background: linear-gradient(142deg, #f8fafc 0%, #e2e8f0 36%, #f1f5f9 55%, #cbd5e1 100%);
+  border: 1px solid #cbd5e1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 26px -16px rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--text-primary);
+}
+
+.cd-vault-card::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  background: linear-gradient(
+    115deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.52) 48%,
+    rgba(255, 255, 255, 0.14) 54%,
+    transparent 64%
+  );
+  pointer-events: none;
+}
+
+.cd-vault-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cd-vault-card.is-unlocked {
+  background: linear-gradient(142deg, #f8fafc 0%, #dbeafe 42%, #eff6ff 60%, #cbd5e1 100%);
+  border-color: #93c5fd;
+}
+
+.cd-vault-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cd-vault-brand {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #334155;
+}
+
+.cd-vault-chip {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: var(--text-primary);
+  display: grid;
+  place-items: center;
+}
+
+.cd-vault-hero-bal {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cd-vault-bal-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.cd-vault-bal-num {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: #0b1324;
+}
+
+.cd-vault-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(100, 116, 139, 0.22);
+}
+
+.cd-vault-meta-k {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.cd-vault-meta-v {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0b1324;
+  margin-top: 2px;
+}
+
+/* 12-Segment Progress Bar */
+.cd-seg-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cd-seg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cd-seg-head strong {
+  color: var(--text-primary);
+}
+
+.cd-seg-bar {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.cd-seg-cell {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  transition: background-color 220ms ease, border-color 220ms ease;
+}
+
+.cd-seg-cell.filled {
+  background: var(--lime);
+  border-color: var(--lime);
+}
+
+/* Quick Action Strip */
+.cd-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cd-qa-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.cd-qa-btn:hover:not(:disabled) {
+  background: var(--lime-soft);
+  border-color: var(--accent-border);
+  color: var(--lime);
+  transform: translateY(-1px);
+}
+
+.cd-qa-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cd-vault-details {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+/* BNB Stock Pools: Clickable Rows + Product Icon + Quiet Colors */
+.bl-row-clickable {
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.bl-row-clickable:hover {
+  background: var(--bg-hover);
+}
+
+.bl-row-clickable:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: -2px;
+}
+
+.bl-company-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.bl-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bl-ticker-muted {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.bl-addr-quiet {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  border-bottom-color: transparent;
+}
+
+.bl-addr-quiet:hover {
+  color: var(--lime);
+}
+
+.bl-pool-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.bl-thin-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--status-thin-bg);
+  color: var(--status-thin);
+  border: 1px solid #fde68a;
+  white-space: nowrap;
+}
+
+.bl-row-chevron {
+  color: var(--text-muted);
+  transition: transform 140ms ease, color 140ms ease;
+}
+
+.bl-row-clickable:hover .bl-row-chevron,
+.bl-highlight-row .bl-row-chevron {
+  color: var(--lime);
+  transform: translateX(2px);
 }

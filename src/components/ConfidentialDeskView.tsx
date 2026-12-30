@@ -1,9 +1,11 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  FileText,
   Info,
   KeyRound,
   Lock,
@@ -91,6 +93,9 @@ export function ConfidentialDeskView({
   const [auditorAddr, setAuditorAddr] = useState('');
   const [auditorDuration, setAuditorDuration] = useState('3600');
   const [auditorTxHash, setAuditorTxHash] = useState<string | null>(null);
+  const [sessionPlanCreated, setSessionPlanCreated] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDetailsElement | null>(null);
 
   const getPublicClient = useCallback(() => {
     if (!publicClientRef.current) {
@@ -209,6 +214,7 @@ export function ConfidentialDeskView({
         setStatusMessage,
       );
       setActivePlanId(res.programId);
+      setSessionPlanCreated(true);
       setUnlocked(null);
       await Promise.all([refreshChain(), refreshWalletState(account)]);
     } catch (err) {
@@ -333,6 +339,33 @@ export function ConfidentialDeskView({
   };
 
   const setupReady = Boolean(walletState?.hasCUsdcBalance && walletState?.isVaultOperatorOnCUsdc);
+  const currentStage: 'connect' | 'setup' | 'plan' | 'buy' = !account
+    ? 'connect'
+    : !setupReady
+      ? 'setup'
+      : sessionPlanCreated || sessionClips.length > 0 || activePlanId !== '1'
+        ? 'buy'
+        : 'plan';
+  const stageIndex =
+    currentStage === 'connect' ? 0 : currentStage === 'setup' ? 1 : currentStage === 'plan' ? 2 : 3;
+
+  const openMoreOptions = () => {
+    setMoreOpen(true);
+    setTimeout(() => {
+      moreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  };
+
+  const budgetTargetNum = unlocked?.planReadout
+    ? Number(unlocked.planReadout.targetBudgetFormatted.replace(/,/g, ''))
+    : 0;
+  const budgetSpentNum = unlocked?.planReadout
+    ? Number(unlocked.planReadout.reportedSpendFormatted.replace(/,/g, ''))
+    : 0;
+  const filledSegments =
+    unlocked?.planReadout && budgetTargetNum > 0
+      ? Math.min(12, Math.round((budgetSpentNum / budgetTargetNum) * 12))
+      : 0;
 
   return (
     <div className="cd-root">
@@ -351,6 +384,27 @@ export function ConfidentialDeskView({
             Use free play money to set a secret budget, buy in small steps without tipping off
             watchers, and unlock your real balances only on your screen.
           </p>
+
+          {/* 4-Stage Visual Journey Progress (demo_1 Rule 3) */}
+          <ol className="cd-stepper" aria-label="Private buying progress">
+            {[
+              { id: 'connect', label: 'Connect' },
+              { id: 'setup', label: 'Play Money' },
+              { id: 'plan', label: 'Secret Plan' },
+              { id: 'buy', label: 'Buy Privately' },
+            ].map((step, idx) => {
+              const state = idx < stageIndex ? 'done' : idx === stageIndex ? 'active' : 'todo';
+              return (
+                <li key={step.id} className={`cd-stepper-item ${state}`}>
+                  <span className="cd-stepper-dot" aria-hidden="true">
+                    {state === 'done' ? <Check size={11} strokeWidth={2.8} /> : idx + 1}
+                  </span>
+                  <span className="cd-stepper-label">{step.label}</span>
+                </li>
+              );
+            })}
+          </ol>
+
           <div className="cd-mode-row">
             <button
               type="button"
@@ -469,16 +523,18 @@ export function ConfidentialDeskView({
               <div className="cd-connect-box">
                 <button
                   type="button"
-                  className="cta-obsidian"
+                  className={currentStage === 'connect' ? 'cta-obsidian' : 'cd-secondary-btn'}
                   onClick={() => void handleConnect()}
                   disabled={busyAction !== null}
                 >
                   <span>
                     {busyAction === 'connect' ? 'Connecting…' : 'Connect Wallet'}
                   </span>
-                  <span className="cta-lime-badge">
-                    <Wallet size={13} strokeWidth={2.4} />
-                  </span>
+                  {currentStage === 'connect' && (
+                    <span className="cta-lime-badge">
+                      <Wallet size={13} strokeWidth={2.4} />
+                    </span>
+                  )}
                 </button>
                 <a
                   href={BNB_FAUCET_URL}
@@ -518,7 +574,7 @@ export function ConfidentialDeskView({
                 <div className="cd-btn-row">
                   <button
                     type="button"
-                    className="cta-obsidian"
+                    className={currentStage === 'setup' ? 'cta-obsidian' : 'cd-secondary-btn'}
                     onClick={() => void handleOneClickSetup()}
                     disabled={busyAction !== null || setupReady}
                   >
@@ -529,9 +585,11 @@ export function ConfidentialDeskView({
                           ? 'Setting up…'
                           : 'Get $50,000 Practice Dollars'}
                     </span>
-                    <span className="cta-lime-badge">
-                      <CheckCircle2 size={13} strokeWidth={2.4} />
-                    </span>
+                    {currentStage === 'setup' && (
+                      <span className="cta-lime-badge">
+                        <CheckCircle2 size={13} strokeWidth={2.4} />
+                      </span>
+                    )}
                   </button>
                   <a
                     href={BNB_FAUCET_URL}
@@ -607,7 +665,7 @@ export function ConfidentialDeskView({
 
             <button
               type="submit"
-              className="cta-obsidian"
+              className={currentStage === 'plan' ? 'cta-obsidian' : 'cd-secondary-btn'}
               disabled={!account || !setupReady || busyAction !== null}
             >
               <span>
@@ -615,9 +673,11 @@ export function ConfidentialDeskView({
                   ? 'Locking & starting…'
                   : 'Lock Rules & Start Plan'}
               </span>
-              <span className="cta-lime-badge">
-                <Lock size={13} strokeWidth={2.4} />
-              </span>
+              {currentStage === 'plan' && (
+                <span className="cta-lime-badge">
+                  <Lock size={13} strokeWidth={2.4} />
+                </span>
+              )}
             </button>
 
             {busyAction === 'createPlan' && (
@@ -696,7 +756,7 @@ export function ConfidentialDeskView({
 
             <button
               type="submit"
-              className="cta-obsidian"
+              className={currentStage === 'buy' ? 'cta-obsidian' : 'cd-secondary-btn'}
               disabled={!account || !setupReady || busyAction !== null}
             >
               <span>
@@ -704,9 +764,11 @@ export function ConfidentialDeskView({
                   ? 'Sending private buy…'
                   : `Buy $${Number(clipUsd || 0).toLocaleString('en-US')} Privately`}
               </span>
-              <span className="cta-lime-badge">
-                <ArrowRight size={13} strokeWidth={2.4} />
-              </span>
+              {currentStage === 'buy' && (
+                <span className="cta-lime-badge">
+                  <ArrowRight size={13} strokeWidth={2.4} />
+                </span>
+              )}
             </button>
 
             {busyAction === 'runClip' && (
@@ -755,91 +817,130 @@ export function ConfidentialDeskView({
           </form>
         </div>
 
-        {/* Right Column: Unlock + Collapsible More Options */}
+        {/* Right Column: Brushed-Silver Vault Centerpiece + Quick Actions + More Options */}
         <div className="cd-col">
-          <div className="card cd-section">
-            <div className="cd-step-head">
-              <span className="cd-step-num dark">
-                <Unlock size={14} />
-              </span>
-              <div>
-                <h3 className="cd-card-title">Unlock My Private Numbers</h3>
-                <p className="cd-card-sub">
-                  Sign one free check in your wallet to reveal your private dollars, Nvidia shares,
-                  and plan spending only on your screen.
-                </p>
+          <div className="card cd-section cd-vault-shell">
+            <div className={`cd-vault-card ${unlocked ? 'is-unlocked' : 'is-locked'}`}>
+              <div className="cd-vault-top">
+                <span className="cd-vault-brand">STOCKLEDGER PRIVATE VAULT</span>
+                <span className="cd-vault-chip" aria-hidden="true">
+                  {unlocked ? <Unlock size={13} /> : <Lock size={13} />}
+                </span>
+              </div>
+
+              <div className="cd-vault-hero-bal">
+                <span className="cd-vault-bal-label">Practice Dollars Left</span>
+                <strong className="cd-vault-bal-num tabular">
+                  {unlocked ? `$${unlocked.cUsdcFormatted}` : '••••••'}
+                </strong>
+              </div>
+
+              <div className="cd-vault-footer">
+                <div>
+                  <span className="cd-vault-meta-k">Practice Nvidia Shares</span>
+                  <strong className="cd-vault-meta-v tabular">
+                    {unlocked ? `${unlocked.cNvdabFormatted} shares` : 'Hidden on-chain'}
+                  </strong>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <span className="cd-vault-meta-k">Active Plan</span>
+                  <strong className="cd-vault-meta-v mono">#{activePlanId}</strong>
+                </div>
               </div>
             </div>
 
-            <button
-              type="button"
-              className="cta-obsidian"
-              onClick={() => void handleUnlock()}
-              disabled={!account || busyAction !== null}
-            >
-              <span>
-                {busyAction === 'unlock'
-                  ? 'Unlocking your numbers…'
-                  : 'Unlock My Private Numbers'}
-              </span>
-              <span className="cta-lime-badge">
-                <Unlock size={13} strokeWidth={2.4} />
-              </span>
-            </button>
-
-            {unlocked && (
-              <div className="cd-unlocked-panel">
-                <div className="cd-kv-grid">
-                  <div className="cd-unlock-tile">
-                    <span className="cd-metric-k">Private dollars left</span>
-                    <strong className="cd-big-num tabular">${unlocked.cUsdcFormatted}</strong>
-                  </div>
-                  <div className="cd-unlock-tile">
-                    <span className="cd-metric-k">Private Nvidia shares</span>
-                    <strong className="cd-big-num tabular">{unlocked.cNvdabFormatted}</strong>
-                  </div>
-                </div>
-
-                {unlocked.planReadout ? (
-                  <div className="cd-kv-grid">
-                    <div>
-                      <span className="cd-metric-k">
-                        Plan #{unlocked.planReadout.programId} budget
-                      </span>
-                      <strong className="tabular">
-                        ${unlocked.planReadout.targetBudgetFormatted}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="cd-metric-k">Spent so far</span>
-                      <strong className="tabular">
-                        ${unlocked.planReadout.reportedSpendFormatted}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="cd-metric-k">Max per buy</span>
-                      <strong className="tabular">
-                        ${unlocked.planReadout.perClipCapFormatted}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="cd-metric-k">Last buy result</span>
-                      <strong className={unlocked.planReadout.lastClipFilled ? 'cd-ok' : 'cd-warn'}>
-                        {unlocked.planReadout.lastClipFilled
-                          ? `Bought ($${unlocked.planReadout.lastClipUsdcFormatted})`
-                          : 'Quietly skipped ($0)'}
-                      </strong>
-                    </div>
-                  </div>
-                ) : unlocked.planNote ? (
-                  <p className="cd-note">{unlocked.planNote}</p>
-                ) : null}
+            {/* 12-Segment Secret Budget Progress Bar (demo2 Rule 7) */}
+            <div className="cd-seg-wrap">
+              <div className="cd-seg-head">
+                <span>Secret budget progress</span>
+                <strong className="tabular">
+                  {unlocked?.planReadout
+                    ? `$${unlocked.planReadout.reportedSpendFormatted} / $${unlocked.planReadout.targetBudgetFormatted}`
+                    : 'Locked until you sign'}
+                </strong>
               </div>
+              <div className="cd-seg-bar" role="progressbar" aria-valuenow={filledSegments} aria-valuemin={0} aria-valuemax={12} aria-label="Secret budget progress">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={`cd-seg-cell ${i < filledSegments ? 'filled' : ''}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Quick Action Strip Directly Under Centerpiece (demo2 Rule 4) */}
+            <div className="cd-quick-actions" role="group" aria-label="Vault quick actions">
+              <button
+                type="button"
+                className="cd-qa-btn"
+                onClick={() => void handleUnlock()}
+                disabled={!account || busyAction !== null}
+                title={account ? 'Reveal your private numbers on this screen' : 'Connect your wallet first'}
+              >
+                <Unlock size={15} />
+                <span>{busyAction === 'unlock' ? 'Opening…' : 'Unlock'}</span>
+              </button>
+              <button
+                type="button"
+                className="cd-qa-btn"
+                onClick={openMoreOptions}
+              >
+                <KeyRound size={15} />
+                <span>Auditor</span>
+              </button>
+              <button
+                type="button"
+                className="cd-qa-btn"
+                onClick={openMoreOptions}
+              >
+                <ShieldAlert size={15} />
+                <span>Test Lock</span>
+              </button>
+              <button
+                type="button"
+                className="cd-qa-btn"
+                onClick={() => onNavigate('sources')}
+              >
+                <FileText size={15} />
+                <span>Receipts</span>
+              </button>
+            </div>
+
+            {unlocked?.planReadout ? (
+              <div className="cd-kv-grid cd-vault-details">
+                <div>
+                  <span className="cd-metric-k">Max per buy</span>
+                  <strong className="tabular">
+                    ${unlocked.planReadout.perClipCapFormatted}
+                  </strong>
+                </div>
+                <div>
+                  <span className="cd-metric-k">Last buy result</span>
+                  <strong className={unlocked.planReadout.lastClipFilled ? 'cd-ok' : 'cd-warn'}>
+                    {unlocked.planReadout.lastClipFilled
+                      ? `Bought ($${unlocked.planReadout.lastClipUsdcFormatted})`
+                      : 'Quietly skipped ($0)'}
+                  </strong>
+                </div>
+              </div>
+            ) : unlocked?.planNote ? (
+              <p className="cd-note">{unlocked.planNote}</p>
+            ) : (
+              <p className="cd-note">
+                Only your wallet can unlock these numbers. Exact tokens:{' '}
+                <span className="mono">cUSDCMock</span> &amp; <span className="mono">cNVDAB</span>.
+              </p>
             )}
           </div>
 
           {/* Tucked Secondary Controls */}
-          <details className="cd-more-details">
+          <details
+            ref={moreRef}
+            open={moreOpen}
+            onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)}
+            className="cd-more-details"
+          >
             <summary className="cd-more-summary">
               <span>More options: Share with an Auditor &amp; Test Access</span>
               <ChevronDown size={16} className="cd-more-chevron" />
@@ -900,14 +1001,12 @@ export function ConfidentialDeskView({
                 <div className="cd-btn-row">
                   <button
                     type="submit"
-                    className="cta-obsidian"
+                    className="cd-secondary-btn"
                     disabled={!account || busyAction !== null}
                   >
+                    <KeyRound size={13} />
                     <span>
                       {busyAction === 'grantAuditor' ? 'Sharing…' : 'Give Timed Pass'}
-                    </span>
-                    <span className="cta-lime-badge">
-                      <KeyRound size={13} strokeWidth={2.4} />
                     </span>
                   </button>
                   <button

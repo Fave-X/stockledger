@@ -417,21 +417,28 @@ export function MethodologyView() {
       {/* 5. Verified Contracts & Honest Limits */}
       <section className="cd-evidence-grid" aria-label="Verified contracts and honest limits">
         <div className="card cd-section">
-          <h3 className="cd-card-title">Verified Contracts (Sourcify Exact Match)</h3>
+          <div className="cd-section-head">
+            <div>
+              <h3 className="cd-card-title">Verified Contracts</h3>
+              <p className="cd-card-sub">
+                Every contract source matches live BNB Testnet bytecode byte-for-byte.
+              </p>
+            </div>
+            <span className="cd-pill-ok">4/4 Sourcify Exact Match</span>
+          </div>
           <div className="cd-table-wrap">
             <table className="cd-table">
               <thead>
                 <tr>
                   <th>Contract</th>
-                  <th>Address</th>
-                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>BscScan Address</th>
                 </tr>
               </thead>
               <tbody>
                 {VERIFIED_LIVE_EVIDENCE.sourcify.map((item) => (
                   <tr key={item.address}>
                     <td>{item.name}</td>
-                    <td>
+                    <td style={{ textAlign: 'right' }}>
                       <a
                         href={bscScanAddressUrl(item.address)}
                         target="_blank"
@@ -440,9 +447,6 @@ export function MethodologyView() {
                       >
                         {shortHex(item.address, 6, 4)} <ExternalLink size={11} />
                       </a>
-                    </td>
-                    <td>
-                      <span className="cd-pill-ok">Exact match</span>
                     </td>
                   </tr>
                 ))}
