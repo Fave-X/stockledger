@@ -234,6 +234,11 @@ export interface WalletSetupState {
   isVaultOperatorOnCUsdc: boolean;
 }
 
+export interface UserPlansState {
+  ownedPlanIds: string[];
+  latestOwnedPlanId: string | null;
+}
+
 export interface UnlockedPrivateState {
   cUsdcFormatted: string;
   cNvdabFormatted: string;
@@ -512,6 +517,55 @@ export async function readWalletSetupState(
   };
 }
 
+export async function findUserPlans(
+  publicClient: PublicClient,
+  account: Address,
+): Promise<UserPlansState> {
+  const nextId = await publicClient.readContract({
+    address: CONTRACTS.ACCUMULATION_VAULT,
+    abi: vaultAbi,
+    functionName: 'nextProgramId',
+  });
+
+  if (nextId <= 1n) {
+    return { ownedPlanIds: [], latestOwnedPlanId: null };
+  }
+
+  const total = Number(nextId - 1n);
+  const start = Math.max(1, total - 49);
+  const ids: number[] = [];
+  for (let id = total; id >= start; id -= 1) {
+    ids.push(id);
+  }
+
+  const metas = await Promise.all(
+    ids.map((id) =>
+      publicClient
+        .readContract({
+          address: CONTRACTS.ACCUMULATION_VAULT,
+          abi: vaultAbi,
+          functionName: 'getProgramMeta',
+          args: [BigInt(id)],
+        })
+        .catch(() => null),
+    ),
+  );
+
+  const lower = account.toLowerCase();
+  const ownedPlanIds: string[] = [];
+  ids.forEach((id, idx) => {
+    const meta = metas[idx];
+    if (meta && meta[0].toLowerCase() === lower && meta[5] === true) {
+      ownedPlanIds.push(String(id));
+    }
+  });
+
+  return {
+    ownedPlanIds,
+    latestOwnedPlanId: ownedPlanIds[0] ?? null,
+  };
+}
+
 export async function runOneClickPracticeSetup(
   publicClient: PublicClient,
   walletClient: WalletClient,
@@ -649,6 +703,74 @@ export async function runEncryptedClip(
   clipUsd: string,
   onStatus: (msg: string) => void,
 ): Promise<SessionClipReceipt> {
+  const cleanedPlanId = programId.trim();
+  if (!/^[1-9]\d*$/.test(cleanedPlanId)) {
+    throw new Error(
+      'Start your own secret plan in Step 2 first before running a private buy.',
+    );
+  }
+  const pid = BigInt(cleanedPlanId);
+
+  onStatus(`Checking Plan #${cleanedPlanId} and vault readiness…`);
+  const [meta, isOp, deskReady, feed, maxStalenessRaw] = await Promise.all([
+    publicClient.readContract({
+      address: CONTRACTS.ACCUMULATION_VAULT,
+      abi: vaultAbi,
+      functionName: 'getProgramMeta',
+      args: [pid],
+    }),
+    publicClient.readContract({
+      address: CONTRACTS.CUSDC_MOCK,
+      abi: cUsdcAbi,
+      functionName: 'isOperator',
+      args: [account, CONTRACTS.ACCUMULATION_VAULT],
+    }),
+    publicClient.readContract({
+      address: CONTRACTS.ACCUMULATION_VAULT,
+      abi: vaultAbi,
+      functionName: 'deskInventoryReady',
+    }),
+    publicClient.readContract({
+      address: CONTRACTS.STOCK_PRICE_ORACLE,
+      abi: oracleAbi,
+      functionName: 'feeds',
+      args: [CONTRACTS.CONFIDENTIAL_NVDAB],
+    }),
+    publicClient.readContract({
+      address: CONTRACTS.STOCK_PRICE_ORACLE,
+      abi: oracleAbi,
+      functionName: 'maxStaleness',
+    }),
+  ]);
+
+  if (meta[0] === ZERO_ADDRESS) {
+    throw new Error(
+      `Plan #${cleanedPlanId} does not exist yet. Complete Step 2 (Set Your Secret Buying Plan) first.`,
+    );
+  }
+  if (meta[0].toLowerCase() !== account.toLowerCase()) {
+    throw new Error(
+      `Plan #${cleanedPlanId} belongs to another wallet (Plan #1 is the public demo plan). Complete Step 2 above to create your own plan first.`,
+    );
+  }
+  if (!meta[5]) {
+    throw new Error(`Plan #${cleanedPlanId} is closed. Start a new plan in Step 2.`);
+  }
+  if (!isOp) {
+    throw new Error(
+      'Your wallet has not approved the new buying vault yet. Click Step 1 above to approve it.',
+    );
+  }
+  if (!deskReady) {
+    throw new Error('The practice seller desk is currently out of inventory.');
+  }
+  const updatedAt = Number(feed[1]);
+  const maxStaleness = Number(maxStalenessRaw);
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!feed[3] || updatedAt === 0 || nowSec > updatedAt + maxStaleness) {
+    throw new Error('The practice Nvidia price feed needs a refresh before buying.');
+  }
+
   const clipUnits = parseUnits(clipUsd, 6);
 
   onStatus(`Locking your $${clipUsd} step amount in the browser…`);
@@ -658,14 +780,14 @@ export async function runEncryptedClip(
     userAddress: account,
   });
 
-  onStatus(`Sending buying step for Plan #${programId}…`);
+  onStatus(`Sending buying step for Plan #${cleanedPlanId}…`);
   const txHash = await walletClient.writeContract({
     account,
     chain: viemBscTestnet,
     address: CONTRACTS.ACCUMULATION_VAULT,
     abi: vaultAbi,
     functionName: 'executeClip',
-    args: [BigInt(programId), encrypted.encryptedValues[0], encrypted.inputProof],
+    args: [pid, encrypted.encryptedValues[0], encrypted.inputProof],
     gas: 5_000_000n,
     gasPrice: LEGACY_GAS_PRICE,
   });
@@ -678,7 +800,7 @@ export async function runEncryptedClip(
   onStatus(`Step confirmed on-chain (${receipt.logs.length} receipt lines).`);
   return {
     id: `${txHash}-${Date.now()}`,
-    programId,
+    programId: cleanedPlanId,
     clipUsd,
     gasUsed: receipt.gasUsed.toLocaleString('en-US'),
     logCount: receipt.logs.length,
@@ -701,7 +823,10 @@ export async function unlockPrivateState(
     CONTRACTS.CONFIDENTIAL_NVDAB,
   ]);
 
-  const pid = BigInt(programId || '1');
+  const cleanedPlanId = programId.trim();
+  const hasPlanId = /^[1-9]\d*$/.test(cleanedPlanId);
+  const pid = hasPlanId ? BigInt(cleanedPlanId) : null;
+
   const [cUsdcHandle, cNvdabHandle, meta, handles] = await Promise.all([
     publicClient.readContract({
       address: CONTRACTS.CUSDC_MOCK,
@@ -715,22 +840,26 @@ export async function unlockPrivateState(
       functionName: 'confidentialBalanceOf',
       args: [account],
     }),
-    publicClient
-      .readContract({
-        address: CONTRACTS.ACCUMULATION_VAULT,
-        abi: vaultAbi,
-        functionName: 'getProgramMeta',
-        args: [pid],
-      })
-      .catch(() => null),
-    publicClient
-      .readContract({
-        address: CONTRACTS.ACCUMULATION_VAULT,
-        abi: vaultAbi,
-        functionName: 'getProgramHandles',
-        args: [pid],
-      })
-      .catch(() => null),
+    pid !== null
+      ? publicClient
+          .readContract({
+            address: CONTRACTS.ACCUMULATION_VAULT,
+            abi: vaultAbi,
+            functionName: 'getProgramMeta',
+            args: [pid],
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+    pid !== null
+      ? publicClient
+          .readContract({
+            address: CONTRACTS.ACCUMULATION_VAULT,
+            abi: vaultAbi,
+            functionName: 'getProgramHandles',
+            args: [pid],
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const inputs: Array<{ encryptedValue: Hex; contractAddress: Address }> = [];
@@ -776,7 +905,7 @@ export async function unlockPrivateState(
   let planReadout: UnlockedPrivateState['planReadout'] = null;
   let planNote: string | null = null;
 
-  if (isOwnerOrAuditor && handles) {
+  if (isOwnerOrAuditor && handles && pid !== null) {
     const filledRaw = cleared[handles[6]];
     planReadout = {
       programId: pid.toString(),
@@ -788,6 +917,8 @@ export async function unlockPrivateState(
       lastClipSharesFormatted: formatUnits(BigInt(cleared[handles[5]] ?? 0), 6),
       lastClipFilled: filledRaw === true || filledRaw === 1n,
     };
+  } else if (pid === null) {
+    planNote = 'Start a secret plan in Step 2 to track plan progress here.';
   } else if (meta) {
     planNote = `Connected wallet is not the owner or active auditor of Plan #${pid.toString()}, so only your own balances were unlocked.`;
   }
@@ -810,15 +941,19 @@ export async function grantAuditorPass(
   durationSeconds: number,
   onStatus: (msg: string) => void,
 ): Promise<Hex> {
+  const cleanedPlanId = programId.trim();
+  if (!/^[1-9]\d*$/.test(cleanedPlanId)) {
+    throw new Error('Create your own plan in Step 2 before managing auditor access.');
+  }
   const expiresAt = BigInt(Math.floor(Date.now() / 1000) + durationSeconds);
-  onStatus(`Granting time-limited Auditor Pass for Plan #${programId}…`);
+  onStatus(`Granting time-limited Auditor Pass for Plan #${cleanedPlanId}…`);
   const txHash = await walletClient.writeContract({
     account,
     chain: viemBscTestnet,
     address: CONTRACTS.ACCUMULATION_VAULT,
     abi: vaultAbi,
     functionName: 'grantAuditor',
-    args: [BigInt(programId), auditorAddress, expiresAt],
+    args: [BigInt(cleanedPlanId), auditorAddress, expiresAt],
     gasPrice: LEGACY_GAS_PRICE,
   });
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
@@ -834,14 +969,18 @@ export async function revokeAuditorPass(
   programId: string,
   onStatus: (msg: string) => void,
 ): Promise<Hex> {
-  onStatus(`Revoking Auditor Pass and rotating all 7 plan codes on Plan #${programId}…`);
+  const cleanedPlanId = programId.trim();
+  if (!/^[1-9]\d*$/.test(cleanedPlanId)) {
+    throw new Error('Create your own plan in Step 2 before managing auditor access.');
+  }
+  onStatus(`Revoking Auditor Pass and rotating all 7 plan codes on Plan #${cleanedPlanId}…`);
   const txHash = await walletClient.writeContract({
     account,
     chain: viemBscTestnet,
     address: CONTRACTS.ACCUMULATION_VAULT,
     abi: vaultAbi,
     functionName: 'revokeAuditor',
-    args: [BigInt(programId)],
+    args: [BigInt(cleanedPlanId)],
     gas: 2_000_000n,
     gasPrice: LEGACY_GAS_PRICE,
   });

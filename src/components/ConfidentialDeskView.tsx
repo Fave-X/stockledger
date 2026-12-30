@@ -25,6 +25,7 @@ import {
   connectBscTestnetWallet,
   createBrowserZamaSdk,
   createReadOnlyPublicClient,
+  findUserPlans,
   grantAuditorPass,
   launchEncryptedPlan,
   readLiveChainSnapshot,
@@ -81,7 +82,8 @@ export function ConfidentialDeskView({
   const [maxDeviationPct, setMaxDeviationPct] = useState('2.00');
 
   // Buying step form
-  const [activePlanId, setActivePlanId] = useState('1');
+  const [activePlanId, setActivePlanId] = useState('');
+  const [ownedPlanIds, setOwnedPlanIds] = useState<string[]>([]);
   const [clipUsd, setClipUsd] = useState('10000');
   const [sessionClips, setSessionClips] = useState<SessionClipReceipt[]>([]);
 
@@ -129,8 +131,16 @@ export function ConfidentialDeskView({
 
   const refreshWalletState = useCallback(
     async (addr: Address) => {
-      const next = await readWalletSetupState(getPublicClient(), addr);
+      const client = getPublicClient();
+      const [next, plans] = await Promise.all([
+        readWalletSetupState(client, addr),
+        findUserPlans(client, addr),
+      ]);
       setWalletState(next);
+      setOwnedPlanIds(plans.ownedPlanIds);
+      setActivePlanId((prev) =>
+        prev && plans.ownedPlanIds.includes(prev) ? prev : (plans.latestOwnedPlanId ?? ''),
+      );
     },
     [getPublicClient],
   );
@@ -214,6 +224,9 @@ export function ConfidentialDeskView({
         setStatusMessage,
       );
       setActivePlanId(res.programId);
+      setOwnedPlanIds((prev) =>
+        prev.includes(res.programId) ? prev : [res.programId, ...prev],
+      );
       setSessionPlanCreated(true);
       setUnlocked(null);
       await Promise.all([refreshChain(), refreshWalletState(account)]);
@@ -339,13 +352,16 @@ export function ConfidentialDeskView({
   };
 
   const setupReady = Boolean(walletState?.hasCUsdcBalance && walletState?.isVaultOperatorOnCUsdc);
+  const hasOwnedPlan = Boolean(
+    activePlanId && (ownedPlanIds.includes(activePlanId) || sessionPlanCreated),
+  );
   const currentStage: 'connect' | 'setup' | 'plan' | 'buy' = !account
     ? 'connect'
     : !setupReady
       ? 'setup'
-      : sessionPlanCreated || sessionClips.length > 0 || activePlanId !== '1'
-        ? 'buy'
-        : 'plan';
+      : ownedPlanIds.length === 0 && !sessionPlanCreated
+        ? 'plan'
+        : 'buy';
   const stageIndex =
     currentStage === 'connect' ? 0 : currentStage === 'setup' ? 1 : currentStage === 'plan' ? 2 : 3;
 
@@ -717,15 +733,32 @@ export function ConfidentialDeskView({
             <div className="cd-form-grid two">
               <div className="cd-field">
                 <label htmlFor="cd-active-plan">Plan ID</label>
-                <input
-                  id="cd-active-plan"
-                  name="activePlanId"
-                  type="text"
-                  inputMode="numeric"
-                  value={activePlanId}
-                  onChange={(e) => setActivePlanId(e.target.value)}
-                  required
-                />
+                {ownedPlanIds.length > 1 ? (
+                  <select
+                    id="cd-active-plan"
+                    name="activePlanId"
+                    value={activePlanId}
+                    onChange={(e) => setActivePlanId(e.target.value)}
+                  >
+                    {ownedPlanIds.map((id) => (
+                      <option key={id} value={id}>
+                        Plan #{id}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="cd-active-plan"
+                    name="activePlanId"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Create in Step 2"
+                    value={activePlanId}
+                    onChange={(e) => setActivePlanId(e.target.value)}
+                    readOnly={!hasOwnedPlan}
+                    required
+                  />
+                )}
               </div>
               <div className="cd-field">
                 <label htmlFor="cd-step-usd">Amount to buy (USD)</label>
@@ -757,7 +790,7 @@ export function ConfidentialDeskView({
             <button
               type="submit"
               className={currentStage === 'buy' ? 'cta-obsidian' : 'cd-secondary-btn'}
-              disabled={!account || !setupReady || busyAction !== null}
+              disabled={!account || !setupReady || !hasOwnedPlan || busyAction !== null}
             >
               <span>
                 {busyAction === 'runClip'
@@ -770,6 +803,12 @@ export function ConfidentialDeskView({
                 </span>
               )}
             </button>
+
+            {account && setupReady && !hasOwnedPlan && (
+              <p className="cd-note">
+                Complete Step 2 above first — your Plan ID will fill in here automatically.
+              </p>
+            )}
 
             {busyAction === 'runClip' && (
               <div className="cd-encrypt-progress" role="status">
@@ -844,7 +883,9 @@ export function ConfidentialDeskView({
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <span className="cd-vault-meta-k">Active Plan</span>
-                  <strong className="cd-vault-meta-v mono">#{activePlanId}</strong>
+                  <strong className="cd-vault-meta-v mono">
+                    {activePlanId ? `#${activePlanId}` : 'No plan yet'}
+                  </strong>
                 </div>
               </div>
             </div>
@@ -961,7 +1002,8 @@ export function ConfidentialDeskView({
                       Temporary Auditor Pass
                     </h4>
                     <p className="cd-card-sub">
-                      Give a trusted reviewer timed read access to Plan #{activePlanId}. Canceling
+                      Give a trusted reviewer timed read access to{' '}
+                      {activePlanId ? `Plan #${activePlanId}` : 'your active plan'}. Canceling
                       scrambles all 7 saved numbers so future updates stay blocked.
                     </p>
                   </div>
@@ -1002,7 +1044,7 @@ export function ConfidentialDeskView({
                   <button
                     type="submit"
                     className="cd-secondary-btn"
-                    disabled={!account || busyAction !== null}
+                    disabled={!account || !hasOwnedPlan || busyAction !== null}
                   >
                     <KeyRound size={13} />
                     <span>
@@ -1013,7 +1055,7 @@ export function ConfidentialDeskView({
                     type="button"
                     className="cd-danger-btn"
                     onClick={() => void handleRevokeAuditor()}
-                    disabled={!account || busyAction !== null}
+                    disabled={!account || !hasOwnedPlan || busyAction !== null}
                   >
                     {busyAction === 'revokeAuditor' ? 'Canceling…' : 'Cancel & Re-lock'}
                   </button>
