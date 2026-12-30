@@ -26,6 +26,7 @@ import {
   connectBscTestnetWallet,
   createBrowserZamaSdk,
   createReadOnlyPublicClient,
+  createWalletClientForAccount,
   disconnectBscTestnetWallet,
   findUserPlans,
   grantAuditorPass,
@@ -98,6 +99,9 @@ export function ConfidentialDeskView({
   // Buying step form
   const [activePlanId, setActivePlanId] = useState('');
   const [ownedPlanIds, setOwnedPlanIds] = useState<string[]>([]);
+  const [ownedPlanAuditors, setOwnedPlanAuditors] = useState<
+    Record<string, { auditor: Address; expiresAt: number }>
+  >({});
   const [auditorPlans, setAuditorPlans] = useState<AuditorSharedPlan[]>([]);
   const [viewedPlanId, setViewedPlanId] = useState('');
   const [clipUsd, setClipUsd] = useState('10000');
@@ -111,6 +115,10 @@ export function ConfidentialDeskView({
   const [auditorAddr, setAuditorAddr] = useState('');
   const [auditorDuration, setAuditorDuration] = useState('3600');
   const [auditorTxHash, setAuditorTxHash] = useState<string | null>(null);
+  const [auditorFeedback, setAuditorFeedback] = useState<{
+    tone: 'info' | 'error';
+    text: string;
+  } | null>(null);
   const [sessionPlanCreated, setSessionPlanCreated] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDetailsElement | null>(null);
@@ -154,6 +162,7 @@ export function ConfidentialDeskView({
       ]);
       setWalletState(next);
       setOwnedPlanIds(plans.ownedPlanIds);
+      setOwnedPlanAuditors(plans.ownedPlanAuditors);
       setAuditorPlans(plans.auditorPlans);
       setActivePlanId((prev) =>
         prev && plans.ownedPlanIds.includes(prev) ? prev : (plans.latestOwnedPlanId ?? ''),
@@ -198,6 +207,7 @@ export function ConfidentialDeskView({
       setAccount(connectedAccount);
       setUnlocked(null);
       setAclProbe(null);
+      setAuditorFeedback(null);
       await refreshWalletState(connectedAccount);
       setStatusMessage(`Connected ${shortHex(connectedAccount)} on BNB practice network.`);
     } catch (err) {
@@ -207,6 +217,63 @@ export function ConfidentialDeskView({
       setBusyAction(null);
     }
   };
+
+  useEffect(() => {
+    const provider = ethereumRef.current as
+      | (EIP1193Provider & {
+          on?: (event: string, listener: (...args: unknown[]) => void) => void;
+          removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
+        })
+      | null;
+    if (!account || !provider?.on) return;
+
+    const onAccountsChanged = (accountsRaw: unknown) => {
+      const accounts = Array.isArray(accountsRaw) ? (accountsRaw as string[]) : [];
+      const nextAddr = accounts[0] as Address | undefined;
+      if (!nextAddr) {
+        sdkRef.current?.terminate();
+        sdkRef.current = null;
+        setWalletClient(null);
+        setAccount(null);
+        setWalletState(null);
+        setOwnedPlanIds([]);
+        setOwnedPlanAuditors({});
+        setAuditorPlans([]);
+        setActivePlanId('');
+        setViewedPlanId('');
+        setSessionPlanCreated(false);
+        setSessionClips([]);
+        setUnlocked(null);
+        setAclProbe(null);
+        setAuditorTxHash(null);
+        setAuditorFeedback(null);
+        setActionError(null);
+        setStatusMessage('Wallet disconnected.');
+        return;
+      }
+      if (nextAddr.toLowerCase() === account.toLowerCase()) return;
+
+      const nextWc = createWalletClientForAccount(provider, nextAddr);
+      sdkRef.current?.terminate();
+      sdkRef.current = createBrowserZamaSdk(getPublicClient(), nextWc, provider);
+      setWalletClient(nextWc);
+      setAccount(nextAddr);
+      setSessionPlanCreated(false);
+      setSessionClips([]);
+      setUnlocked(null);
+      setAclProbe(null);
+      setAuditorTxHash(null);
+      setAuditorFeedback(null);
+      setActionError(null);
+      void refreshWalletState(nextAddr);
+      setStatusMessage(`Switched to ${shortHex(nextAddr)} on BNB practice network.`);
+    };
+
+    provider.on('accountsChanged', onAccountsChanged);
+    return () => {
+      provider.removeListener?.('accountsChanged', onAccountsChanged);
+    };
+  }, [account, getPublicClient, refreshWalletState]);
 
   const handleDisconnect = async () => {
     setBusyAction('disconnect');
@@ -219,6 +286,7 @@ export function ConfidentialDeskView({
       setAccount(null);
       setWalletState(null);
       setOwnedPlanIds([]);
+      setOwnedPlanAuditors({});
       setAuditorPlans([]);
       setActivePlanId('');
       setViewedPlanId('');
@@ -227,6 +295,7 @@ export function ConfidentialDeskView({
       setUnlocked(null);
       setAclProbe(null);
       setAuditorTxHash(null);
+      setAuditorFeedback(null);
       setActionError(null);
       setStatusMessage(
         'Wallet disconnected. Switch accounts in your wallet app, then click Connect Wallet.',
@@ -350,11 +419,21 @@ export function ConfidentialDeskView({
     if (!account || !walletClient) return;
     const cleaned = auditorAddr.trim();
     if (!/^0x[0-9a-fA-F]{40}$/.test(cleaned)) {
-      setActionError('Enter a valid wallet address starting with 0x (42 characters).');
+      const msg = 'Enter a valid wallet address starting with 0x (42 characters).';
+      setActionError(msg);
+      setAuditorFeedback({ tone: 'error', text: msg });
+      return;
+    }
+    if (cleaned.toLowerCase() === account.toLowerCase()) {
+      const msg =
+        'You cannot add your own wallet as the auditor. Paste a different wallet address.';
+      setActionError(msg);
+      setAuditorFeedback({ tone: 'error', text: msg });
       return;
     }
     setBusyAction('grantAuditor');
     setActionError(null);
+    setAuditorFeedback({ tone: 'info', text: 'Preparing timed auditor pass…' });
     try {
       const hash = await grantAuditorPass(
         getPublicClient(),
@@ -363,12 +442,27 @@ export function ConfidentialDeskView({
         activePlanId,
         cleaned as Address,
         Number(auditorDuration),
-        setStatusMessage,
+        (msg) => {
+          setStatusMessage(msg);
+          setAuditorFeedback({ tone: 'info', text: msg });
+        },
       );
       setAuditorTxHash(hash);
-      await refreshChain();
+      setAuditorAddr('');
+      setAuditorFeedback({
+        tone: 'info',
+        text: `Timed pass granted to ${shortHex(cleaned, 6, 4)} for Plan #${activePlanId}.`,
+      });
+      await Promise.all([refreshChain(), refreshWalletState(account)]);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not share access.');
+      const raw =
+        err && typeof err === 'object' && 'shortMessage' in err && typeof err.shortMessage === 'string'
+          ? err.shortMessage
+          : err instanceof Error
+            ? err.message
+            : 'Could not share access.';
+      setActionError(raw);
+      setAuditorFeedback({ tone: 'error', text: raw });
     } finally {
       setBusyAction(null);
     }
@@ -378,19 +472,34 @@ export function ConfidentialDeskView({
     if (!account || !walletClient) return;
     setBusyAction('revokeAuditor');
     setActionError(null);
+    setAuditorFeedback({ tone: 'info', text: 'Preparing revocation…' });
     try {
       const hash = await revokeAuditorPass(
         getPublicClient(),
         walletClient,
         account,
         activePlanId,
-        setStatusMessage,
+        (msg) => {
+          setStatusMessage(msg);
+          setAuditorFeedback({ tone: 'info', text: msg });
+        },
       );
       setAuditorTxHash(hash);
       setUnlocked(null);
-      await refreshChain();
+      setAuditorFeedback({
+        tone: 'info',
+        text: `Auditor access canceled and all 7 codes on Plan #${activePlanId} were rotated.`,
+      });
+      await Promise.all([refreshChain(), refreshWalletState(account)]);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not cancel access.');
+      const raw =
+        err && typeof err === 'object' && 'shortMessage' in err && typeof err.shortMessage === 'string'
+          ? err.shortMessage
+          : err instanceof Error
+            ? err.message
+            : 'Could not cancel access.';
+      setActionError(raw);
+      setAuditorFeedback({ tone: 'error', text: raw });
     } finally {
       setBusyAction(null);
     }
@@ -437,6 +546,9 @@ export function ConfidentialDeskView({
     activeAuditorPlan && !ownedPlanIds.includes(viewedPlanId),
   );
   const totalVisiblePlans = ownedPlanIds.length + auditorPlans.length;
+  const currentPlanAuditor = activePlanId
+    ? (ownedPlanAuditors[activePlanId] ?? null)
+    : null;
 
   const budgetTargetNum = unlocked?.planReadout
     ? Number(unlocked.planReadout.targetBudgetFormatted.replace(/,/g, ''))
@@ -1214,6 +1326,45 @@ export function ConfidentialDeskView({
                     {busyAction === 'revokeAuditor' ? 'Canceling…' : 'Cancel & Re-lock'}
                   </button>
                 </div>
+
+                {currentPlanAuditor && (
+                  <div className="cd-auditor-banner" role="status">
+                    <KeyRound size={15} />
+                    <span>
+                      Active auditor on Plan #{activePlanId}:{' '}
+                      <strong className="mono">
+                        {shortHex(currentPlanAuditor.auditor, 6, 4)}
+                      </strong>{' '}
+                      · expires in{' '}
+                      <strong>{formatTimeLeft(currentPlanAuditor.expiresAt)}</strong>.
+                    </span>
+                  </div>
+                )}
+
+                {!account ? (
+                  <p className="cd-note">
+                    Connect the plan owner’s wallet in Step 1 first.
+                  </p>
+                ) : !hasOwnedPlan ? (
+                  <p className="cd-note">
+                    Only the plan owner can add or remove an auditor. Switch to your owner wallet
+                    (or create a plan in Step 2).
+                  </p>
+                ) : null}
+
+                {auditorFeedback && (
+                  <div
+                    className={`cd-status-bar ${auditorFeedback.tone}`}
+                    role={auditorFeedback.tone === 'error' ? 'alert' : 'status'}
+                  >
+                    {auditorFeedback.tone === 'error' ? (
+                      <AlertTriangle size={15} />
+                    ) : (
+                      <CheckCircle2 size={15} />
+                    )}
+                    <span>{auditorFeedback.text}</span>
+                  </div>
+                )}
 
                 {auditorTxHash && (
                   <a

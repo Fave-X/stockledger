@@ -243,6 +243,7 @@ export interface AuditorSharedPlan {
 export interface UserPlansState {
   ownedPlanIds: string[];
   latestOwnedPlanId: string | null;
+  ownedPlanAuditors: Record<string, { auditor: Address; expiresAt: number }>;
   auditorPlans: AuditorSharedPlan[];
   latestAuditorPlanId: string | null;
 }
@@ -435,6 +436,17 @@ export async function connectBscTestnetWallet(): Promise<{
   return { account, walletClient, ethereum };
 }
 
+export function createWalletClientForAccount(
+  ethereum: EIP1193Provider,
+  account: Address,
+): WalletClient {
+  return createWalletClient({
+    account,
+    chain: viemBscTestnet,
+    transport: custom(ethereum),
+  });
+}
+
 export async function disconnectBscTestnetWallet(
   ethereum?: EIP1193Provider | null,
 ): Promise<void> {
@@ -555,6 +567,7 @@ export async function findUserPlans(
     return {
       ownedPlanIds: [],
       latestOwnedPlanId: null,
+      ownedPlanAuditors: {},
       auditorPlans: [],
       latestAuditorPlanId: null,
     };
@@ -583,12 +596,19 @@ export async function findUserPlans(
   const lower = account.toLowerCase();
   const nowSec = Math.floor(Date.now() / 1000);
   const ownedPlanIds: string[] = [];
+  const ownedPlanAuditors: Record<string, { auditor: Address; expiresAt: number }> = {};
   const auditorPlans: AuditorSharedPlan[] = [];
   ids.forEach((id, idx) => {
     const meta = metas[idx];
     if (!meta) return;
     if (meta[0].toLowerCase() === lower && meta[5] === true) {
       ownedPlanIds.push(String(id));
+      if (meta[1] !== ZERO_ADDRESS && Number(meta[2]) > nowSec) {
+        ownedPlanAuditors[String(id)] = {
+          auditor: meta[1],
+          expiresAt: Number(meta[2]),
+        };
+      }
     }
     if (
       meta[1] !== ZERO_ADDRESS &&
@@ -606,6 +626,7 @@ export async function findUserPlans(
   return {
     ownedPlanIds,
     latestOwnedPlanId: ownedPlanIds[0] ?? null,
+    ownedPlanAuditors,
     auditorPlans,
     latestAuditorPlanId: auditorPlans[0]?.programId ?? null,
   };
@@ -998,19 +1019,48 @@ export async function grantAuditorPass(
   if (!/^[1-9]\d*$/.test(cleanedPlanId)) {
     throw new Error('Create your own plan in Step 2 before managing auditor access.');
   }
-  const expiresAt = BigInt(Math.floor(Date.now() / 1000) + durationSeconds);
-  onStatus(`Granting time-limited Auditor Pass for Plan #${cleanedPlanId}…`);
+  if (auditorAddress.toLowerCase() === account.toLowerCase()) {
+    throw new Error(
+      'You cannot add your own wallet as the auditor. Paste a different wallet address.',
+    );
+  }
+  const pid = BigInt(cleanedPlanId);
+  onStatus(`Checking Plan #${cleanedPlanId} ownership…`);
+  const [meta, latestBlock] = await Promise.all([
+    publicClient.readContract({
+      address: CONTRACTS.ACCUMULATION_VAULT,
+      abi: vaultAbi,
+      functionName: 'getProgramMeta',
+      args: [pid],
+    }),
+    publicClient.getBlock(),
+  ]);
+
+  if (meta[0] === ZERO_ADDRESS) {
+    throw new Error(`Plan #${cleanedPlanId} does not exist.`);
+  }
+  if (meta[0].toLowerCase() !== account.toLowerCase()) {
+    throw new Error(
+      `Only the owner of Plan #${cleanedPlanId} can add an auditor. Switch back to the owner wallet.`,
+    );
+  }
+
+  const nowSec = Math.max(Number(latestBlock.timestamp), Math.floor(Date.now() / 1000));
+  const expiresAt = BigInt(nowSec + durationSeconds);
+  onStatus(`Opening wallet to grant timed pass for Plan #${cleanedPlanId}…`);
   const txHash = await walletClient.writeContract({
     account,
     chain: viemBscTestnet,
     address: CONTRACTS.ACCUMULATION_VAULT,
     abi: vaultAbi,
     functionName: 'grantAuditor',
-    args: [BigInt(cleanedPlanId), auditorAddress, expiresAt],
+    args: [pid, auditorAddress, expiresAt],
+    gas: 1_000_000n,
     gasPrice: LEGACY_GAS_PRICE,
   });
+  onStatus('Waiting for BNB practice network confirmation…');
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
-  if (receipt.status !== 'success') throw new Error('Auditor grant reverted.');
+  if (receipt.status !== 'success') throw new Error('Auditor grant reverted on-chain.');
   onStatus('Auditor Pass granted.');
   return txHash;
 }
@@ -1026,6 +1076,22 @@ export async function revokeAuditorPass(
   if (!/^[1-9]\d*$/.test(cleanedPlanId)) {
     throw new Error('Create your own plan in Step 2 before managing auditor access.');
   }
+  const pid = BigInt(cleanedPlanId);
+  onStatus(`Checking Plan #${cleanedPlanId} ownership…`);
+  const meta = await publicClient.readContract({
+    address: CONTRACTS.ACCUMULATION_VAULT,
+    abi: vaultAbi,
+    functionName: 'getProgramMeta',
+    args: [pid],
+  });
+  if (meta[0] === ZERO_ADDRESS) {
+    throw new Error(`Plan #${cleanedPlanId} does not exist.`);
+  }
+  if (meta[0].toLowerCase() !== account.toLowerCase()) {
+    throw new Error(
+      `Only the owner of Plan #${cleanedPlanId} can cancel auditor access. Switch back to the owner wallet.`,
+    );
+  }
   onStatus(`Revoking Auditor Pass and rotating all 7 plan codes on Plan #${cleanedPlanId}…`);
   const txHash = await walletClient.writeContract({
     account,
@@ -1033,10 +1099,11 @@ export async function revokeAuditorPass(
     address: CONTRACTS.ACCUMULATION_VAULT,
     abi: vaultAbi,
     functionName: 'revokeAuditor',
-    args: [BigInt(cleanedPlanId)],
+    args: [pid],
     gas: 2_000_000n,
     gasPrice: LEGACY_GAS_PRICE,
   });
+  onStatus('Waiting for BNB practice network confirmation…');
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
   if (receipt.status !== 'success') throw new Error('Auditor revocation reverted.');
   onStatus('Auditor revoked and all 7 plan codes rotated.');
