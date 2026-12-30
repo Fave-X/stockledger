@@ -234,9 +234,17 @@ export interface WalletSetupState {
   isVaultOperatorOnCUsdc: boolean;
 }
 
+export interface AuditorSharedPlan {
+  programId: string;
+  owner: Address;
+  expiresAt: number;
+}
+
 export interface UserPlansState {
   ownedPlanIds: string[];
   latestOwnedPlanId: string | null;
+  auditorPlans: AuditorSharedPlan[];
+  latestAuditorPlanId: string | null;
 }
 
 export interface UnlockedPrivateState {
@@ -244,6 +252,7 @@ export interface UnlockedPrivateState {
   cNvdabFormatted: string;
   planReadout: {
     programId: string;
+    role: 'owner' | 'auditor';
     targetBudgetFormatted: string;
     perClipCapFormatted: string;
     maxDeviationPctFormatted: string;
@@ -426,6 +435,21 @@ export async function connectBscTestnetWallet(): Promise<{
   return { account, walletClient, ethereum };
 }
 
+export async function disconnectBscTestnetWallet(
+  ethereum?: EIP1193Provider | null,
+): Promise<void> {
+  if (!ethereum) return;
+  try {
+    await ethereum.request({
+      method: 'wallet_revokePermissions',
+      params: [{ eth_accounts: {} }],
+    });
+  } catch {
+    // Some older browser wallets do not support wallet_revokePermissions;
+    // local state is still cleared so the user can reconnect cleanly.
+  }
+}
+
 export function createBrowserZamaSdk(
   publicClient: PublicClient,
   walletClient: WalletClient,
@@ -528,7 +552,12 @@ export async function findUserPlans(
   });
 
   if (nextId <= 1n) {
-    return { ownedPlanIds: [], latestOwnedPlanId: null };
+    return {
+      ownedPlanIds: [],
+      latestOwnedPlanId: null,
+      auditorPlans: [],
+      latestAuditorPlanId: null,
+    };
   }
 
   const total = Number(nextId - 1n);
@@ -552,17 +581,33 @@ export async function findUserPlans(
   );
 
   const lower = account.toLowerCase();
+  const nowSec = Math.floor(Date.now() / 1000);
   const ownedPlanIds: string[] = [];
+  const auditorPlans: AuditorSharedPlan[] = [];
   ids.forEach((id, idx) => {
     const meta = metas[idx];
-    if (meta && meta[0].toLowerCase() === lower && meta[5] === true) {
+    if (!meta) return;
+    if (meta[0].toLowerCase() === lower && meta[5] === true) {
       ownedPlanIds.push(String(id));
+    }
+    if (
+      meta[1] !== ZERO_ADDRESS &&
+      meta[1].toLowerCase() === lower &&
+      Number(meta[2]) > nowSec
+    ) {
+      auditorPlans.push({
+        programId: String(id),
+        owner: meta[0],
+        expiresAt: Number(meta[2]),
+      });
     }
   });
 
   return {
     ownedPlanIds,
     latestOwnedPlanId: ownedPlanIds[0] ?? null,
+    auditorPlans,
+    latestAuditorPlanId: auditorPlans[0]?.programId ?? null,
   };
 }
 
@@ -905,10 +950,13 @@ export async function unlockPrivateState(
   let planReadout: UnlockedPrivateState['planReadout'] = null;
   let planNote: string | null = null;
 
-  if (isOwnerOrAuditor && handles && pid !== null) {
+  if (isOwnerOrAuditor && handles && pid !== null && meta !== null) {
     const filledRaw = cleared[handles[6]];
+    const role: 'owner' | 'auditor' =
+      meta[0].toLowerCase() === lower ? 'owner' : 'auditor';
     planReadout = {
       programId: pid.toString(),
+      role,
       targetBudgetFormatted: formatUnits(BigInt(cleared[handles[0]] ?? 0), 6),
       perClipCapFormatted: formatUnits(BigInt(cleared[handles[1]] ?? 0), 6),
       maxDeviationPctFormatted: (Number(cleared[handles[2]] ?? 0) / 100).toFixed(2),
@@ -920,7 +968,12 @@ export async function unlockPrivateState(
   } else if (pid === null) {
     planNote = 'Start a secret plan in Step 2 to track plan progress here.';
   } else if (meta) {
-    planNote = `Connected wallet is not the owner or active auditor of Plan #${pid.toString()}, so only your own balances were unlocked.`;
+    const wasExpiredAuditor =
+      meta[1].toLowerCase() === lower &&
+      Number(meta[2]) <= Math.floor(Date.now() / 1000);
+    planNote = wasExpiredAuditor
+      ? `Your temporary auditor pass for Plan #${pid.toString()} has expired.`
+      : `This wallet is not the owner or active auditor of Plan #${pid.toString()} (access may have been canceled or expired).`;
   }
 
   onStatus('Private numbers unlocked.');

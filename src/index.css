@@ -3590,6 +3590,89 @@ button:focus:not(:focus-visible) {
   border-top: 1px solid var(--border);
 }
 
+.cd-disconnect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: auto;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.cd-disconnect-btn:hover:not(:disabled) {
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+  background: var(--bg-inset);
+}
+
+.cd-disconnect-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cd-view-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cd-view-pill {
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.cd-view-pill:hover {
+  border-color: var(--bg-sidebar);
+  color: var(--text-primary);
+}
+
+.cd-view-pill.active {
+  background: var(--bg-sidebar);
+  border-color: var(--bg-sidebar);
+  color: #ffffff;
+}
+
+.cd-view-pill.auditor.active {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #ffffff;
+}
+
+.cd-auditor-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--lime-soft);
+  border: 1px solid var(--accent-border);
+  color: #1e3a8a;
+  font-size: 12.2px;
+  line-height: 1.45;
+}
+
+.cd-auditor-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--lime);
+}
+
 /* BNB Stock Pools: Clickable Rows + Product Icon + Quiet Colors */
 .bl-row-clickable {
   cursor: pointer;

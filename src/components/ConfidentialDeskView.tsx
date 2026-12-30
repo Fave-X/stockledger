@@ -9,6 +9,7 @@ import {
   Info,
   KeyRound,
   Lock,
+  LogOut,
   RefreshCw,
   Shield,
   ShieldAlert,
@@ -25,6 +26,7 @@ import {
   connectBscTestnetWallet,
   createBrowserZamaSdk,
   createReadOnlyPublicClient,
+  disconnectBscTestnetWallet,
   findUserPlans,
   grantAuditorPass,
   launchEncryptedPlan,
@@ -37,6 +39,7 @@ import {
   testLiveAclCheck,
   unlockPrivateState,
   type AclProbeResult,
+  type AuditorSharedPlan,
   type LiveChainSnapshot,
   type SessionClipReceipt,
   type UnlockedPrivateState,
@@ -55,6 +58,16 @@ interface ConfidentialDeskViewProps {
 
 const STEP_PRESETS = ['5000', '10000', '20000'];
 
+function formatTimeLeft(expiresAtSec: number): string {
+  const diffSec = Math.max(0, expiresAtSec - Math.floor(Date.now() / 1000));
+  if (diffSec < 60) return 'less than 1 min';
+  const totalMin = Math.floor(diffSec / 60);
+  if (totalMin < 60) return `${totalMin} min`;
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  return mins > 0 ? `${hrs} hr ${mins} min` : `${hrs} hr`;
+}
+
 export function ConfidentialDeskView({
   onNavigate,
   motionEnabled = true,
@@ -67,6 +80,7 @@ export function ConfidentialDeskView({
   // Connected wallet state
   const publicClientRef = useRef<PublicClient | null>(null);
   const sdkRef = useRef<ZamaSDK | null>(null);
+  const ethereumRef = useRef<EIP1193Provider | null>(null);
   const [walletClient, setWalletClient] = useState<WalletClient | null>(null);
   const [account, setAccount] = useState<Address | null>(null);
   const [walletState, setWalletState] = useState<WalletSetupState | null>(null);
@@ -84,6 +98,8 @@ export function ConfidentialDeskView({
   // Buying step form
   const [activePlanId, setActivePlanId] = useState('');
   const [ownedPlanIds, setOwnedPlanIds] = useState<string[]>([]);
+  const [auditorPlans, setAuditorPlans] = useState<AuditorSharedPlan[]>([]);
+  const [viewedPlanId, setViewedPlanId] = useState('');
   const [clipUsd, setClipUsd] = useState('10000');
   const [sessionClips, setSessionClips] = useState<SessionClipReceipt[]>([]);
 
@@ -138,9 +154,20 @@ export function ConfidentialDeskView({
       ]);
       setWalletState(next);
       setOwnedPlanIds(plans.ownedPlanIds);
+      setAuditorPlans(plans.auditorPlans);
       setActivePlanId((prev) =>
         prev && plans.ownedPlanIds.includes(prev) ? prev : (plans.latestOwnedPlanId ?? ''),
       );
+      setViewedPlanId((prev) => {
+        if (
+          prev &&
+          (plans.ownedPlanIds.includes(prev) ||
+            plans.auditorPlans.some((p) => p.programId === prev))
+        ) {
+          return prev;
+        }
+        return plans.latestOwnedPlanId ?? plans.latestAuditorPlanId ?? '';
+      });
     },
     [getPublicClient],
   );
@@ -166,13 +193,44 @@ export function ConfidentialDeskView({
         ethereum as EIP1193Provider,
       );
       sdkRef.current = sdk;
+      ethereumRef.current = ethereum as EIP1193Provider;
       setWalletClient(wc);
       setAccount(connectedAccount);
+      setUnlocked(null);
+      setAclProbe(null);
       await refreshWalletState(connectedAccount);
       setStatusMessage(`Connected ${shortHex(connectedAccount)} on BNB practice network.`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Wallet connection failed.');
       setStatusMessage(null);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    setBusyAction('disconnect');
+    try {
+      sdkRef.current?.terminate();
+      sdkRef.current = null;
+      await disconnectBscTestnetWallet(ethereumRef.current);
+      ethereumRef.current = null;
+      setWalletClient(null);
+      setAccount(null);
+      setWalletState(null);
+      setOwnedPlanIds([]);
+      setAuditorPlans([]);
+      setActivePlanId('');
+      setViewedPlanId('');
+      setSessionPlanCreated(false);
+      setSessionClips([]);
+      setUnlocked(null);
+      setAclProbe(null);
+      setAuditorTxHash(null);
+      setActionError(null);
+      setStatusMessage(
+        'Wallet disconnected. Switch accounts in your wallet app, then click Connect Wallet.',
+      );
     } finally {
       setBusyAction(null);
     }
@@ -224,6 +282,7 @@ export function ConfidentialDeskView({
         setStatusMessage,
       );
       setActivePlanId(res.programId);
+      setViewedPlanId(res.programId);
       setOwnedPlanIds((prev) =>
         prev.includes(res.programId) ? prev : [res.programId, ...prev],
       );
@@ -275,7 +334,7 @@ export function ConfidentialDeskView({
         ensureSdk(),
         getPublicClient(),
         account,
-        activePlanId,
+        viewedPlanId || activePlanId,
         setStatusMessage,
       );
       setUnlocked(res);
@@ -371,6 +430,13 @@ export function ConfidentialDeskView({
       moreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 60);
   };
+
+  const activeAuditorPlan =
+    auditorPlans.find((p) => p.programId === viewedPlanId) ?? null;
+  const isAuditorMode = Boolean(
+    activeAuditorPlan && !ownedPlanIds.includes(viewedPlanId),
+  );
+  const totalVisiblePlans = ownedPlanIds.length + auditorPlans.length;
 
   const budgetTargetNum = unlocked?.planReadout
     ? Number(unlocked.planReadout.targetBudgetFormatted.replace(/,/g, ''))
@@ -616,6 +682,15 @@ export function ConfidentialDeskView({
                     <span>Practice BNB Faucet</span>
                     <ExternalLink size={12} />
                   </a>
+                  <button
+                    type="button"
+                    className="cd-disconnect-btn"
+                    onClick={() => void handleDisconnect()}
+                    disabled={busyAction !== null}
+                  >
+                    <LogOut size={13} />
+                    <span>Disconnect</span>
+                  </button>
                 </div>
               </div>
             )}
@@ -859,36 +934,103 @@ export function ConfidentialDeskView({
         {/* Right Column: Brushed-Silver Vault Centerpiece + Quick Actions + More Options */}
         <div className="cd-col">
           <div className="card cd-section cd-vault-shell">
+            {totalVisiblePlans > 1 && (
+              <div className="cd-view-switcher" role="group" aria-label="Choose plan to view">
+                {ownedPlanIds.map((id) => (
+                  <button
+                    key={`own-${id}`}
+                    type="button"
+                    className={`cd-view-pill ${viewedPlanId === id ? 'active' : ''}`}
+                    onClick={() => {
+                      setViewedPlanId(id);
+                      setActivePlanId(id);
+                      setUnlocked(null);
+                    }}
+                  >
+                    My Plan #{id}
+                  </button>
+                ))}
+                {auditorPlans
+                  .filter((p) => !ownedPlanIds.includes(p.programId))
+                  .map((p) => (
+                    <button
+                      key={`aud-${p.programId}`}
+                      type="button"
+                      className={`cd-view-pill auditor ${viewedPlanId === p.programId ? 'active' : ''}`}
+                      onClick={() => {
+                        setViewedPlanId(p.programId);
+                        setUnlocked(null);
+                      }}
+                    >
+                      Audit #{p.programId}
+                    </button>
+                  ))}
+              </div>
+            )}
+
             <div className={`cd-vault-card ${unlocked ? 'is-unlocked' : 'is-locked'}`}>
               <div className="cd-vault-top">
-                <span className="cd-vault-brand">STOCKLEDGER PRIVATE VAULT</span>
+                <span className="cd-vault-brand">
+                  {isAuditorMode ? 'AUDITOR VIEW · READ-ONLY' : 'STOCKLEDGER PRIVATE VAULT'}
+                </span>
                 <span className="cd-vault-chip" aria-hidden="true">
                   {unlocked ? <Unlock size={13} /> : <Lock size={13} />}
                 </span>
               </div>
 
               <div className="cd-vault-hero-bal">
-                <span className="cd-vault-bal-label">Practice Dollars Left</span>
+                <span className="cd-vault-bal-label">
+                  {isAuditorMode ? 'Shared Plan Spent' : 'Practice Dollars Left'}
+                </span>
                 <strong className="cd-vault-bal-num tabular">
-                  {unlocked ? `$${unlocked.cUsdcFormatted}` : '••••••'}
+                  {isAuditorMode
+                    ? unlocked?.planReadout
+                      ? `$${unlocked.planReadout.reportedSpendFormatted}`
+                      : '••••••'
+                    : unlocked
+                      ? `$${unlocked.cUsdcFormatted}`
+                      : '••••••'}
                 </strong>
               </div>
 
               <div className="cd-vault-footer">
                 <div>
-                  <span className="cd-vault-meta-k">Practice Nvidia Shares</span>
+                  <span className="cd-vault-meta-k">
+                    {isAuditorMode ? 'Shared Plan Budget' : 'Practice Nvidia Shares'}
+                  </span>
                   <strong className="cd-vault-meta-v tabular">
-                    {unlocked ? `${unlocked.cNvdabFormatted} shares` : 'Hidden on-chain'}
+                    {isAuditorMode
+                      ? unlocked?.planReadout
+                        ? `$${unlocked.planReadout.targetBudgetFormatted}`
+                        : 'Click Unlock to read'
+                      : unlocked
+                        ? `${unlocked.cNvdabFormatted} shares`
+                        : 'Hidden on-chain'}
                   </strong>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <span className="cd-vault-meta-k">Active Plan</span>
+                  <span className="cd-vault-meta-k">
+                    {isAuditorMode ? 'Shared Plan' : 'Active Plan'}
+                  </span>
                   <strong className="cd-vault-meta-v mono">
-                    {activePlanId ? `#${activePlanId}` : 'No plan yet'}
+                    {viewedPlanId ? `#${viewedPlanId}` : 'No plan yet'}
                   </strong>
                 </div>
               </div>
             </div>
+
+            {isAuditorMode && activeAuditorPlan && (
+              <div className="cd-auditor-banner" role="note">
+                <KeyRound size={15} />
+                <span>
+                  Read-only pass shared by{' '}
+                  <strong className="mono">{shortHex(activeAuditorPlan.owner, 6, 4)}</strong> ·
+                  expires in <strong>{formatTimeLeft(activeAuditorPlan.expiresAt)}</strong>. Click{' '}
+                  <strong>Unlock</strong> below and sign one free pop-up — no play money or BNB
+                  fees needed.
+                </span>
+              </div>
+            )}
 
             {/* 12-Segment Secret Budget Progress Bar (demo2 Rule 7) */}
             <div className="cd-seg-wrap">
@@ -957,11 +1099,23 @@ export function ConfidentialDeskView({
                   </strong>
                 </div>
                 <div>
+                  <span className="cd-metric-k">Max price rise</span>
+                  <strong className="tabular">
+                    {unlocked.planReadout.maxDeviationPctFormatted}%
+                  </strong>
+                </div>
+                <div>
                   <span className="cd-metric-k">Last buy result</span>
                   <strong className={unlocked.planReadout.lastClipFilled ? 'cd-ok' : 'cd-warn'}>
                     {unlocked.planReadout.lastClipFilled
                       ? `Bought ($${unlocked.planReadout.lastClipUsdcFormatted})`
                       : 'Quietly skipped ($0)'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="cd-metric-k">Last shares bought</span>
+                  <strong className="tabular">
+                    {unlocked.planReadout.lastClipSharesFormatted} shares
                   </strong>
                 </div>
               </div>
