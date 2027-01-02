@@ -2,7 +2,8 @@
 
 Track: **Zama — Confidential Onchain Finance** (BNB Chain Privacy Hackathon)  
 Network: **BNB Smart Chain Testnet (Chain ID 97)**  
-Live App (works with **zero wallet**): [https://stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app)
+Live App (works with **zero wallet**): [https://stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app)  
+AI Reviewer Full Docs: [https://stockledger-tracker.vercel.app/llms-full.txt](https://stockledger-tracker.vercel.app/llms-full.txt) ([`llms.txt`](https://stockledger-tracker.vercel.app/llms.txt) index)
 
 > **Why this cannot exist without encrypted math:** Free private submission routes hide a single swap until it lands. They do **not** hide your growing position afterwards. StockLedger keeps your multi-step stock buying budget, per-step cap, price rule, running total, and buy-vs-skip result locked across every step on-chain.
 
@@ -24,7 +25,7 @@ Live App (works with **zero wallet**): [https://stockledger-tracker.vercel.app](
 
 1. Open [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app). It opens directly on **Private Buy** (ready to connect a wallet and test all 3 steps immediately, with optional Auditor & Access Test tucked under *More options*).
 2. Click **Proofs & Limits** in the left menu (or the button at the bottom of **Private Buy**). No wallet is required.
-3. Click **Verify Live on Chain 97** on the **Shareable Proof Receipt Card** — your browser queries BNB Testnet directly (`eth_getTransactionReceipt`) with zero wallet and verifies **`0` gas diff**, **`74` logs each**, and the live block number. You can also **Download Proof Card (PNG)** or use **Inspect Live Handles** to read all 7 raw 32-byte scrambled ciphertext codes from any live plan.
+3. On the **Zero-Leak Blind Verification Card**, note it defaults to **Public Chain View (Blind)** — real users never publish receipts, so amounts and outcomes show **`HIDDEN`**. Click **Verify Live on Chain 97** to query BNB Testnet directly (`eth_getTransactionReceipt`) and verify **`0` gas diff**, **`74` logs each**, and the live block number. Toggle **Reveal Owner's Test Key (Benchmark Plan #1)** to confirm Step 2 bought `$10,000` while Step 3 quietly skipped at `$0`, or click **Inspect Live Handles** to read all `7` scrambled 32-byte codes directly from Chain 97.
 4. Check **Live Chain Readout (Chain 97)**: it reads Chain 97 directly (`feeds` + `maxStaleness` + `deskInventoryReady`) for the live Yahoo Finance `NVDAb` reference price (`$140.235`, `Fresh`), total plan count, Seller Desk status (`Funded & Atomic`, held inside the V2 vault), and `4 / 4 exact match` Sourcify status.
 5. Inspect **Live 3-Step Proof** (V2 Plan `#1` real BscScan receipts: Steps 1 & 2 bought shares, Step 3 silently skipped — Step 2 & Step 3 both emitted **`74` receipt lines with `0` gas diff**), **Live Price-Rise Guard Proof** (Plan `#2`: `+3.00%` oracle jump above hidden `2.00%` cap → silent `$0` skip, `74` logs), **How StockLedger Compares**, **Who Can Read Locked Numbers** (`6/6 permitted · 6/6 refused`, `7/7` handles rotated), **Privacy Compute Cost vs. Network Limits**, **Verified Contracts**, and **Honest Limits**.
 6. Click **BNB Stock Pools** in the left menu to see all `10` address-pinned official BNB Chain stocks, the 5-step public vs. private cost calculator, and the expandable `475`-pool census (`66.3%` tiny/inactive dust, `$3,469` median pool depth).

@@ -1,0 +1,20 @@
+sequenceDiagram
+  autonumber
+  participant B as Buyer Browser
+  participant V as Vault V2 (Chain 97)
+  participant O as StockPriceOracle
+  participant A as Auditor (Optional)
+  participant S as Stranger / Bot
+
+  B->>V: createProgram(encBudget, encCap, encMaxDrift)
+  Note over V: Seeds spendSalt + warms token slots
+  B->>V: executeClip(encAmount) [Step 1..3]
+  V->>O: getPrice(cNVDAB) [plaintext divisor]
+  Note over V: Branchless FHE.select (buy or quiet $0)
+  V-->>S: Public trace: 0 gas diff, 74 logs, scrambled handles
+  B->>V: grantAuditor(planId, auditor, expiresAt)
+  A->>V: EIP-712 unlock -> 4/4 Allowed
+  S->>V: Attempt unlock -> Refused (NotEntitledError)
+  B->>V: revokeAuditor(planId)
+  Note over V: Rotates 7/7 user handles; blocks future reads
+  A->>V: Attempt unlock rotated handle -> Refused

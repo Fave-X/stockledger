@@ -1,0 +1,21 @@
+flowchart LR
+  subgraph Market["Public Market Data (Half 1)"]
+    DEX["DexScreener + Address Pinning"]
+    RPC["BNB / Solana / EVM Public RPCs"]
+    CEN["build-pool-concentration.mjs\n475 unique pools"]
+  end
+
+  subgraph Desk["Encrypted Buying Desk (Half 2 · Chain 97)"]
+    WEB["Browser (@zama-fhe/sdk/web)\nWeb Worker encryption"]
+    REL["Zama Unlock Server\nrelayer.testnet.zama.org"]
+    ORC["StockPriceOracle\n(public reference price)"]
+    VLT["ConfidentialAccumulationProgram\nsalted math + identical logs"]
+    DSK["Vault-Held Desk Inventory\n50,000 wrapped cNVDAB"]
+  end
+
+  DEX --> CEN --> WEB
+  RPC --> CEN
+  WEB -->|"locked rules & steps"| VLT
+  ORC -->|"plaintext price divisor"| VLT
+  DSK -->|"atomic cNVDAB leg"| VLT
+  VLT <-->|"EIP-712 signed unlocks"| REL

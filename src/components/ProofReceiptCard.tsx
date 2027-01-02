@@ -1,13 +1,15 @@
 import {
+  AlertTriangle,
+  Check,
   CheckCircle2,
   Copy,
-  Check,
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
+  Lock,
   RefreshCw,
   ShieldCheck,
-  AlertTriangle,
 } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import type { PublicClient } from 'viem';
@@ -25,6 +27,7 @@ import {
 } from '../lib/confidentialDesk.ts';
 
 type ReceiptTab = 'plan1' | 'plan2' | 'acl';
+type ViewMode = 'blind' | 'revealed';
 
 interface ProofReceiptCardProps {
   totalPlans?: number;
@@ -32,6 +35,7 @@ interface ProofReceiptCardProps {
 
 function drawProofCardPng(
   tab: ReceiptTab,
+  viewMode: ViewMode,
   liveCheck: LiveReceiptVerification | null,
 ): string {
   const canvas = document.createElement('canvas');
@@ -40,7 +44,6 @@ function drawProofCardPng(
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  // Obsidian background
   const grad = ctx.createLinearGradient(0, 0, 1200, 675);
   grad.addColorStop(0, '#12120F');
   grad.addColorStop(0.55, '#080807');
@@ -48,18 +51,15 @@ function drawProofCardPng(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1200, 675);
 
-  // Subtle gold radial glow
   const glow = ctx.createRadialGradient(980, 140, 20, 980, 140, 420);
   glow.addColorStop(0, 'rgba(245, 206, 27, 0.20)');
   glow.addColorStop(1, 'rgba(245, 206, 27, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 1200, 675);
 
-  // Gold top bar
   ctx.fillStyle = '#F5CE1B';
   ctx.fillRect(0, 0, 1200, 6);
 
-  // Brand header
   ctx.fillStyle = '#F5CE1B';
   ctx.fillRect(64, 52, 34, 34);
   ctx.fillStyle = '#080807';
@@ -70,10 +70,11 @@ function drawProofCardPng(
   ctx.font = 'bold 24px sans-serif';
   ctx.fillText('StockLedger Confidential', 112, 77);
 
-  // Status badge
   const badgeText = liveCheck
     ? `LIVE VERIFIED · BLOCK ${liveCheck.latestBlock}`
-    : 'CHAIN 97 · VERIFIED RECEIPT';
+    : viewMode === 'blind'
+      ? 'PUBLIC CHAIN VIEW · BLIND'
+      : 'BENCHMARK KEY DISCLOSED';
   ctx.font = 'bold 13px monospace';
   const bw = ctx.measureText(badgeText).width + 32;
   ctx.fillStyle = 'rgba(245, 206, 27, 0.14)';
@@ -86,38 +87,56 @@ function drawProofCardPng(
   ctx.fillStyle = '#F5CE1B';
   ctx.fillText(badgeText, 1136 - bw + 16, 71);
 
-  // Inner paper receipt card
   ctx.fillStyle = '#F6F5F0';
   ctx.beginPath();
   ctx.roundRect(64, 124, 1072, 432, 18);
   ctx.fill();
 
+  const isBlind = viewMode === 'blind';
   const titles: Record<ReceiptTab, string> = {
-    plan1: 'V2 Plan #1 — Identical Buy vs. Silent $0 Skip',
-    plan2: 'V2 Plan #2 — Hidden Price-Rise Guard (+3.00% vs. 2.00% Cap)',
-    acl: 'V2 Plan #1 — 3-Wallet Permission & Handle Rotation Proof',
+    plan1: isBlind
+      ? 'Public Chain View · Plan #1 (Amounts & Outcomes Hidden)'
+      : 'Test Key Disclosed · Plan #1 (Buy vs. Silent $0 Skip)',
+    plan2: isBlind
+      ? 'Public Chain View · Plan #2 (Price Guard Outcome Hidden)'
+      : 'Test Key Disclosed · Plan #2 (+3.00% vs. 2.00% Cap)',
+    acl: '3-Wallet Access Control & Handle Rotation Proof',
   };
   const headlines: Record<ReceiptTab, string> = {
-    plan1: `${liveCheck ? liveCheck.step2VsStep3GasDiff : '0'} gas difference · 74 logs each`,
-    plan2: '$0 spent silently · 74 logs',
+    plan1: `${liveCheck ? liveCheck.step2VsStep3GasDiff : '0'} gas diff · 74 logs each`,
+    plan2: isBlind ? 'PUBLIC CHAIN SEES: HIDDEN' : '$0 spent silently · 74 logs',
     acl: '6/6 allowed · 6/6 blocked · 7/7 rotated',
   };
   const rows: Record<ReceiptTab, Array<[string, string]>> = {
-    plan1: [
-      ['Step 1 · Bought $10,000', `${VERIFIED_LIVE_EVIDENCE.clips[0].gasUsed} gas · ${VERIFIED_LIVE_EVIDENCE.clips[0].logCount} logs · ${shortHex(VERIFIED_LIVE_EVIDENCE.clips[0].txHash, 10, 6)}`],
-      ['Step 2 · Bought $10,000', `${liveCheck?.receipts[1]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[1].gasUsed} gas · ${liveCheck?.receipts[1]?.logCount ?? 74} logs · ${shortHex(VERIFIED_LIVE_EVIDENCE.clips[1].txHash, 10, 6)}`],
-      ['Step 3 · Over $25K cap ($0)', `${liveCheck?.receipts[2]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[2].gasUsed} gas · ${liveCheck?.receipts[2]?.logCount ?? 74} logs · ${shortHex(VERIFIED_LIVE_EVIDENCE.clips[2].txHash, 10, 6)}`],
-      ['Vault (V2 · Sourcify exact_match)', CONTRACTS.ACCUMULATION_VAULT],
-    ],
-    plan2: [
-      ['Oracle Price Jump', `${VERIFIED_LIVE_EVIDENCE.priceDriftProof.anchorPrice} → ${VERIFIED_LIVE_EVIDENCE.priceDriftProof.bumpedPrice} (${VERIFIED_LIVE_EVIDENCE.priceDriftProof.bumpPct})`],
-      ['Hidden Max Price Rise', VERIFIED_LIVE_EVIDENCE.priceDriftProof.hiddenCapPct],
-      ['Actual Spend & Logs', `${VERIFIED_LIVE_EVIDENCE.priceDriftProof.reportedSpend} · ${liveCheck?.receipts[3]?.logCount ?? 74} logs`],
-      ['BscScan Receipt', shortHex(VERIFIED_LIVE_EVIDENCE.priceDriftProof.txHash, 14, 10)],
-    ],
+    plan1: isBlind
+      ? [
+          ['Step 1 · Amount & Result: HIDDEN', `${liveCheck?.receipts[0]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[0].gasUsed} gas · ${liveCheck?.receipts[0]?.logCount ?? 74} logs`],
+          ['Step 2 · Amount & Result: HIDDEN', `${liveCheck?.receipts[1]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[1].gasUsed} gas · ${liveCheck?.receipts[1]?.logCount ?? 74} logs`],
+          ['Step 3 · Amount & Result: HIDDEN', `${liveCheck?.receipts[2]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[2].gasUsed} gas · ${liveCheck?.receipts[2]?.logCount ?? 74} logs`],
+          ['Vault V2 (Sourcify exact_match)', shortHex(CONTRACTS.ACCUMULATION_VAULT, 14, 10)],
+        ]
+      : [
+          ['Step 1 · Bought $10,000 (test key)', `${VERIFIED_LIVE_EVIDENCE.clips[0].gasUsed} gas · 74 logs · ${shortHex(VERIFIED_LIVE_EVIDENCE.clips[0].txHash, 10, 6)}`],
+          ['Step 2 · Bought $10,000 (test key)', `${liveCheck?.receipts[1]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[1].gasUsed} gas · 74 logs · ${shortHex(VERIFIED_LIVE_EVIDENCE.clips[1].txHash, 10, 6)}`],
+          ['Step 3 · Quiet $0 skip (over $25K)', `${liveCheck?.receipts[2]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[2].gasUsed} gas · 74 logs · ${shortHex(VERIFIED_LIVE_EVIDENCE.clips[2].txHash, 10, 6)}`],
+          ['Vault V2 (Sourcify exact_match)', shortHex(CONTRACTS.ACCUMULATION_VAULT, 14, 10)],
+        ],
+    plan2: isBlind
+      ? [
+          ['Public Oracle Reference Price', `${VERIFIED_LIVE_EVIDENCE.priceDriftProof.anchorPrice} → ${VERIFIED_LIVE_EVIDENCE.priceDriftProof.bumpedPrice}`],
+          ['Hidden Max Price Rise Rule', 'ENCRYPTED (HIDDEN)'],
+          ['Actual Spend & Outcome', 'ENCRYPTED (HIDDEN)'],
+          ['Public Receipt', `${liveCheck?.receipts[3]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.priceDriftProof.gasUsed} gas · ${liveCheck?.receipts[3]?.logCount ?? 74} logs`],
+        ]
+      : [
+          ['Oracle Price Jump', `${VERIFIED_LIVE_EVIDENCE.priceDriftProof.anchorPrice} → ${VERIFIED_LIVE_EVIDENCE.priceDriftProof.bumpedPrice} (${VERIFIED_LIVE_EVIDENCE.priceDriftProof.bumpPct})`],
+          ['Hidden Max Price Rise (test key)', VERIFIED_LIVE_EVIDENCE.priceDriftProof.hiddenCapPct],
+          ['Actual Spend & Logs', `${VERIFIED_LIVE_EVIDENCE.priceDriftProof.reportedSpend} · ${liveCheck?.receipts[3]?.logCount ?? 74} logs`],
+          ['BscScan Receipt', shortHex(VERIFIED_LIVE_EVIDENCE.priceDriftProof.txHash, 14, 10)],
+        ],
     acl: [
-      ['Owner (post-revoke rotated)', '2/2 Allowed ($25K budget · $20K spent)'],
-      ['Approved Auditor (during pass)', `4/4 Allowed · ${shortHex(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.grantAuditorTx, 10, 6)}`],
+      ['Owner (after revoke & rotation)', '2/2 Allowed (owner key only)'],
+      ['Approved Auditor (timed pass)', `4/4 Allowed · ${shortHex(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.grantAuditorTx, 10, 6)}`],
       ['Revoked Auditor (7/7 rotated)', `3/3 Blocked · ${shortHex(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.revokeAuditorTx, 10, 6)}`],
       ['Unauthorized Stranger', `3/3 Blocked (${VERIFIED_LIVE_EVIDENCE.strangerRefusal.errorName})`],
     ],
@@ -125,13 +144,12 @@ function drawProofCardPng(
 
   ctx.fillStyle = '#595851';
   ctx.font = 'bold 13px monospace';
-  ctx.fillText('VERIFIED ON-CHAIN RECEIPT · BNB SMART CHAIN TESTNET (97)', 104, 174);
+  ctx.fillText('ZERO-LEAK BLIND VERIFICATION · BNB SMART CHAIN TESTNET (97)', 104, 174);
 
   ctx.fillStyle = '#0F0F0D';
-  ctx.font = 'bold 28px sans-serif';
+  ctx.font = 'bold 26px sans-serif';
   ctx.fillText(titles[tab], 104, 218);
 
-  // Dashed divider
   ctx.setLineDash([6, 6]);
   ctx.strokeStyle = 'rgba(15, 15, 13, 0.2)';
   ctx.beginPath();
@@ -140,19 +158,16 @@ function drawProofCardPng(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Rows
   rows[tab].forEach(([k, v], i) => {
     const y = 290 + i * 44;
     ctx.fillStyle = '#595851';
     ctx.font = '600 17px sans-serif';
     ctx.fillText(k, 104, y);
-    ctx.fillStyle = '#0F0F0D';
+    ctx.fillStyle = v.includes('HIDDEN') ? '#1D4ED8' : '#0F0F0D';
     ctx.font = 'bold 16px monospace';
-    const vw = ctx.measureText(v).width;
-    ctx.fillText(v, 1096 - vw, y);
+    ctx.fillText(v, 1096 - ctx.measureText(v).width, y);
   });
 
-  // Dashed divider before hero metric
   ctx.setLineDash([6, 6]);
   ctx.beginPath();
   ctx.moveTo(104, 466);
@@ -162,14 +177,12 @@ function drawProofCardPng(
 
   ctx.fillStyle = '#595851';
   ctx.font = 'bold 13px monospace';
-  ctx.fillText('VERIFIED OUTCOME', 104, 514);
+  ctx.fillText(isBlind ? 'WHAT WATCHERS ACTUALLY SEE' : 'VOLUNTARILY DISCLOSED BENCHMARK', 104, 514);
 
   ctx.fillStyle = '#166534';
-  ctx.font = 'bold 30px sans-serif';
-  const hw = ctx.measureText(headlines[tab]).width;
-  ctx.fillText(headlines[tab], 1096 - hw, 518);
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText(headlines[tab], 1096 - ctx.measureText(headlines[tab]).width, 518);
 
-  // Footer
   ctx.fillStyle = 'rgba(246, 245, 240, 0.65)';
   ctx.font = '15px monospace';
   ctx.fillText('stockledger-tracker.vercel.app  ·  4/4 Sourcify Exact Match  ·  24/24 Foundry Tests', 64, 616);
@@ -182,6 +195,7 @@ function drawProofCardPng(
 
 export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
   const [tab, setTab] = useState<ReceiptTab>('plan1');
+  const [viewMode, setViewMode] = useState<ViewMode>('blind');
   const [verifying, setVerifying] = useState(false);
   const [liveCheck, setLiveCheck] = useState<LiveReceiptVerification | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
@@ -232,11 +246,11 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
   };
 
   const handleDownloadPng = () => {
-    const dataUrl = drawProofCardPng(tab, liveCheck);
+    const dataUrl = drawProofCardPng(tab, viewMode, liveCheck);
     if (!dataUrl) return;
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `stockledger-proof-${tab}.png`;
+    link.download = `stockledger-blind-proof-${tab}.png`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -246,15 +260,16 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
 
   const handleCopySummary = async () => {
     const lines = [
-      `StockLedger Confidential — Verified On-Chain Proof Receipt (Chain 97)`,
+      `StockLedger Confidential — Zero-Leak Blind Verification Card (Chain 97)`,
       liveCheck
         ? `Live RPC verified at block #${liveCheck.latestBlock} (${liveCheck.latencyMs}ms): ${liveCheck.step2VsStep3GasDiff} gas diff`
         : `Vault V2 (Sourcify exact_match): ${bscScanAddressUrl(CONTRACTS.ACCUMULATION_VAULT)}`,
-      `- Plan #1 Step 2 (Bought $10K): ${VERIFIED_LIVE_EVIDENCE.clips[1].gasUsed} gas, ${VERIFIED_LIVE_EVIDENCE.clips[1].logCount} logs — ${bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.clips[1].txHash)}`,
-      `- Plan #1 Step 3 (Silent $0 skip): ${VERIFIED_LIVE_EVIDENCE.clips[2].gasUsed} gas, ${VERIFIED_LIVE_EVIDENCE.clips[2].logCount} logs — ${bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.clips[2].txHash)}`,
-      `- Plan #2 (+3.00% price jump > hidden 2.00% cap): $0 spent, 74 logs — ${bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.priceDriftProof.txHash)}`,
+      `Public chain view: dollar amounts, budgets, and buy-vs-skip outcomes stay HIDDEN on-chain.`,
+      `- Plan #1 Step 2 (Hidden on-chain): ${VERIFIED_LIVE_EVIDENCE.clips[1].gasUsed} gas, 74 logs — ${bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.clips[1].txHash)}`,
+      `- Plan #1 Step 3 (Hidden on-chain): ${VERIFIED_LIVE_EVIDENCE.clips[2].gasUsed} gas, 74 logs — ${bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.clips[2].txHash)}`,
+      `- Plan #2 (Price guard tx): ${VERIFIED_LIVE_EVIDENCE.priceDriftProof.gasUsed} gas, 74 logs — ${bscScanTxUrl(VERIFIED_LIVE_EVIDENCE.priceDriftProof.txHash)}`,
       `- 3-Wallet ACL: 6/6 allowed, 6/6 refused, 7/7 handles rotated`,
-      `Try live (zero wallet needed): https://stockledger-tracker.vercel.app`,
+      `Live app: https://stockledger-tracker.vercel.app`,
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -268,6 +283,7 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
   const planIds = Array.from({ length: Math.min(Math.max(totalPlans, 2), 6) }, (_, i) =>
     String(i + 1),
   );
+  const isBlind = viewMode === 'blind';
 
   return (
     <section className="pr-shell" aria-labelledby="pr-title">
@@ -275,20 +291,61 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
         <div className="pr-header">
           <div>
             <span className="pr-kicker mono">
-              StockLedger Confidential · Shareable Proof Receipt
+              StockLedger Confidential · Zero-Leak Blind Verification Card
             </span>
             <h3 id="pr-title" className="pr-title">
-              One receipt judges can verify live — no wallet needed.
+              Real users never publish receipts — verify the blind footprint live.
             </h3>
           </div>
           <span className={`pr-stamp mono ${liveCheck?.allMatched ? 'live' : ''}`}>
             {liveCheck?.allMatched
               ? `LIVE VERIFIED · #${liveCheck.latestBlock}`
-              : 'CHAIN 97 · VERIFIED'}
+              : isBlind
+                ? 'ZERO LEAK · BLIND'
+                : 'TEST KEY REVEALED'}
           </span>
         </div>
 
-        <div className="pr-tabs" role="tablist" aria-label="Proof receipt tabs">
+        {/* Privacy-First Perspective Toggle */}
+        <div className="pr-mode-row" role="group" aria-label="Choose chain perspective">
+          <button
+            type="button"
+            className={`pr-mode-btn ${isBlind ? 'active' : ''}`}
+            aria-pressed={isBlind}
+            onClick={() => setViewMode('blind')}
+          >
+            <Lock size={13} />
+            <span>Public Chain View (Blind)</span>
+          </button>
+          <button
+            type="button"
+            className={`pr-mode-btn ${!isBlind ? 'active revealed' : ''}`}
+            aria-pressed={!isBlind}
+            onClick={() => setViewMode('revealed')}
+          >
+            {isBlind ? <Eye size={13} /> : <EyeOff size={13} />}
+            <span>Reveal Owner&apos;s Test Key (Benchmark Plan #1)</span>
+          </button>
+        </div>
+
+        <div className={`pr-perspective-note ${isBlind ? 'blind' : 'revealed'}`} role="note">
+          {isBlind ? (
+            <span>
+              <strong>What bots &amp; BscScan actually see:</strong> identical gas (
+              <strong>0 diff</strong>), identical <strong>74 logs</strong>, and{' '}
+              <strong>zero visible dollar amounts</strong>. Nothing leaks which steps bought shares
+              or stopped.
+            </span>
+          ) : (
+            <span>
+              <strong>Voluntarily disclosed test wallet:</strong> Real buyers keep their keys
+              private and never publish receipts. Plan #1 is our own test wallet unlocked here only
+              so judges can prove buying and skipping leave identical public footprints.
+            </span>
+          )}
+        </div>
+
+        <div className="pr-tabs" role="tablist" aria-label="Verification tabs">
           <button
             type="button"
             role="tab"
@@ -321,7 +378,14 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
         {tab === 'plan1' && (
           <div className="pr-rows">
             <div className="pr-row">
-              <span>Step 1 · Bought $10,000</span>
+              <span>
+                Step 1 ·{' '}
+                {isBlind ? (
+                  <span className="pr-hidden-chip">Amount &amp; Result: HIDDEN</span>
+                ) : (
+                  'Bought $10,000 (test key)'
+                )}
+              </span>
               <span className="mono tabular">
                 {liveCheck?.receipts[0]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[0].gasUsed} gas ·{' '}
                 {liveCheck?.receipts[0]?.logCount ?? 74} logs ·{' '}
@@ -335,7 +399,14 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
               </span>
             </div>
             <div className="pr-row">
-              <span>Step 2 · Bought $10,000</span>
+              <span>
+                Step 2 ·{' '}
+                {isBlind ? (
+                  <span className="pr-hidden-chip">Amount &amp; Result: HIDDEN</span>
+                ) : (
+                  'Bought $10,000 (test key)'
+                )}
+              </span>
               <span className="mono tabular">
                 {liveCheck?.receipts[1]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[1].gasUsed} gas ·{' '}
                 {liveCheck?.receipts[1]?.logCount ?? 74} logs ·{' '}
@@ -349,7 +420,14 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
               </span>
             </div>
             <div className="pr-row">
-              <span>Step 3 · Over $25K cap (quiet $0)</span>
+              <span>
+                Step 3 ·{' '}
+                {isBlind ? (
+                  <span className="pr-hidden-chip">Amount &amp; Result: HIDDEN</span>
+                ) : (
+                  'Over $25K cap (quiet $0 skip)'
+                )}
+              </span>
               <span className="mono tabular">
                 {liveCheck?.receipts[2]?.gasUsed ?? VERIFIED_LIVE_EVIDENCE.clips[2].gasUsed} gas ·{' '}
                 {liveCheck?.receipts[2]?.logCount ?? 74} logs ·{' '}
@@ -363,8 +441,13 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
               </span>
             </div>
             <div className="pr-highlight">
-              <span className="pr-h-k">Step 2 (buy) vs. Step 3 (skip)</span>
+              <span className="pr-h-k">
+                {isBlind
+                  ? 'Can watchers tell which steps bought vs. stopped?'
+                  : 'Step 2 (buy) vs. Step 3 (quiet skip)'}
+              </span>
               <strong className="pr-h-v tabular">
+                {isBlind ? 'No — ' : ''}
                 {liveCheck ? `${liveCheck.step2VsStep3GasDiff} gas diff` : '0 gas diff'} ·{' '}
                 {liveCheck?.allLogCountsEqual === false ? 'Mismatch' : '74 logs each'}
               </strong>
@@ -375,7 +458,7 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
         {tab === 'plan2' && (
           <div className="pr-rows">
             <div className="pr-row">
-              <span>Oracle Price Move</span>
+              <span>Public Oracle Price</span>
               <span className="mono tabular">
                 {VERIFIED_LIVE_EVIDENCE.priceDriftProof.anchorPrice} →{' '}
                 {VERIFIED_LIVE_EVIDENCE.priceDriftProof.bumpedPrice} (
@@ -383,9 +466,13 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
               </span>
             </div>
             <div className="pr-row">
-              <span>Hidden Max Price Rise</span>
+              <span>Hidden Max Price Rise Rule</span>
               <span className="mono tabular">
-                {VERIFIED_LIVE_EVIDENCE.priceDriftProof.hiddenCapPct}
+                {isBlind ? (
+                  <span className="pr-hidden-chip">ENCRYPTED (HIDDEN)</span>
+                ) : (
+                  VERIFIED_LIVE_EVIDENCE.priceDriftProof.hiddenCapPct
+                )}
               </span>
             </div>
             <div className="pr-row">
@@ -404,8 +491,10 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
               </span>
             </div>
             <div className="pr-highlight">
-              <span className="pr-h-k">Hidden Result</span>
-              <strong className="pr-h-v tabular">$0 spent · Quiet skip</strong>
+              <span className="pr-h-k">{isBlind ? 'Public Chain Sees' : 'Test Key Outcome'}</span>
+              <strong className="pr-h-v tabular">
+                {isBlind ? 'HIDDEN · 74 logs' : '$0 spent · Quiet skip'}
+              </strong>
             </div>
           </div>
         )}
@@ -414,10 +503,12 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
           <div className="pr-rows">
             <div className="pr-row">
               <span>Plan Owner (after revoke)</span>
-              <span className="mono">2/2 Allowed ($25K budget · $20K spent)</span>
+              <span className="mono">
+                {isBlind ? '2/2 Allowed (owner key only)' : '2/2 Allowed ($25K budget · $20K spent)'}
+              </span>
             </div>
             <div className="pr-row">
-              <span>Approved Auditor (during pass)</span>
+              <span>Approved Auditor (during timed pass)</span>
               <span className="mono">
                 4/4 Allowed ·{' '}
                 <a
@@ -470,7 +561,7 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
 
           <button type="button" className="cd-secondary-btn pr-btn-icon" onClick={handleDownloadPng}>
             {downloaded ? <Check size={14} /> : <Download size={14} />}
-            <span>{downloaded ? 'Saved PNG!' : 'Download Proof Card (PNG)'}</span>
+            <span>{downloaded ? 'Saved PNG!' : 'Download Blind Card (PNG)'}</span>
           </button>
 
           <button
@@ -503,7 +594,6 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
           </div>
         )}
 
-        {/* Perforated bottom receipt edge */}
         <div className="pr-perforation" aria-hidden="true" />
       </div>
 
@@ -513,7 +603,7 @@ export function ProofReceiptCard({ totalPlans = 3 }: ProofReceiptCardProps) {
           <div>
             <h4 className="cd-card-title">Live Ciphertext Inspector (Read-Only)</h4>
             <p className="cd-card-sub">
-              Read any live plan straight from Chain 97 to see what public watchers actually see:
+              Read any live plan straight from Chain 97 to confirm public watchers only see
               scrambled 32-byte codes, never budgets or share counts.
             </p>
           </div>

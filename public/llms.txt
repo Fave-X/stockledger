@@ -1,0 +1,12 @@
+# StockLedger Confidential — AI Reviewer Index
+
+> Private multi-step buying for tokenised stocks on BNB Chain, backed by real pool-depth measurements and powered by Zama FHEVM on BNB Smart Chain Testnet (Chain ID 97).
+
+- [Complete single-file AI docs (llms-full.txt)](https://stockledger-tracker.vercel.app/llms-full.txt): Full technical reference, contract addresses, complete Chain 97 transaction ledger, HCU benchmarks, visibility map, real vs. mock disclosure, honest limits, and exact test commands.
+- [Live App](https://stockledger-tracker.vercel.app): Opens directly on Private Buy; zero-wallet live Chain 97 RPC verification and Ciphertext Inspector live under **Proofs & Limits**.
+- [GitHub Repository](https://github.com/Fave-X/stockledger): Complete frontend, API, repeatable census scripts, Foundry contracts, and CI workflow.
+- [README.md](https://github.com/Fave-X/stockledger/blob/main/README.md): Public overview, worked example, hackathon rubric mapping, code map, and local setup.
+- [JUDGES.md](https://github.com/Fave-X/stockledger/blob/main/JUDGES.md): 2-minute zero-wallet walkthrough.
+- [THREAT-MODEL.md](https://github.com/Fave-X/stockledger/blob/main/THREAT-MODEL.md): Plain-English protections and honest limitations.
+- [visibility.json](https://github.com/Fave-X/stockledger/blob/main/visibility.json): Machine-readable public vs. encrypted field map.
+- [V2 Vault on BscScan Testnet](https://testnet.bscscan.com/address/0xdc3266b43A87381189142C2436494C0826d93179): Sourcify `exact_match` (`0xdc3266b43A87381189142C2436494C0826d93179`).

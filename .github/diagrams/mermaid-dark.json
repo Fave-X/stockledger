@@ -1,0 +1,13 @@
+{
+  "theme": "base",
+  "themeVariables": {
+    "background": "#0B1324",
+    "primaryColor": "#172554",
+    "primaryTextColor": "#F8FAFC",
+    "primaryBorderColor": "#60A5FA",
+    "lineColor": "#94A3B8",
+    "secondaryColor": "#1E293B",
+    "tertiaryColor": "#064E3B",
+    "fontFamily": "Plus Jakarta Sans, Segoe UI, Arial, sans-serif"
+  }
+}

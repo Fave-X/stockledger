@@ -277,8 +277,8 @@ export function MethodologyView() {
             <span className="cd-compare-kicker">Private Route / Sealed Batch</span>
             <h4>Hidden Until It Lands</h4>
             <p>
-              Tools like private submission routes or 300ms sealed batches (e.g., Unison) hide one
-              order briefly — but your growing balance still turns public after Step 1 settles.
+              Tools like private submission routes or 300ms sealed-batch auctions hide one order
+              briefly — but your growing balance still turns public after Step 1 settles.
             </p>
           </div>
           <div className="cd-compare-col highlight">

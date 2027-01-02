@@ -4,7 +4,7 @@
   "chainId": 97,
   "network": "BNB Smart Chain Testnet",
   "updatedAt": "2026-12-29",
-  "coreThesis": "Private submission routes and sealed-batch exchanges (like Unison) hide an order until it lands on-chain. They do not hide your growing position afterwards. Encrypted math computes on persistent hidden state.",
+  "coreThesis": "Private submission routes and sealed-batch auctions (such as 300ms sealed batches) hide an order until it lands on-chain. They do not hide your growing position afterwards. Encrypted math computes on persistent hidden state.",
   "contracts": {
     "ConfidentialAccumulationProgram": {
       "version": "v2-atomic-desk-inventory",

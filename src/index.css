@@ -4026,3 +4026,69 @@ button:focus:not(:focus-visible) {
   color: var(--text-primary);
   font-weight: 600;
 }
+
+.pr-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pr-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pr-mode-btn.active {
+  background: var(--bg-sidebar);
+  border-color: var(--bg-sidebar);
+  color: #f5ce1b;
+}
+
+.pr-mode-btn.active.revealed {
+  background: var(--status-thin-bg);
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.pr-perspective-note {
+  padding: 10px 13px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.pr-perspective-note.blind {
+  background: var(--lime-soft);
+  border: 1px solid var(--accent-border);
+  color: #1e3a8a;
+}
+
+.pr-perspective-note.revealed {
+  background: var(--status-thin-bg);
+  border: 1px solid #fcd34d;
+  color: #78350f;
+}
+
+.pr-hidden-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--lime-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--lime);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}

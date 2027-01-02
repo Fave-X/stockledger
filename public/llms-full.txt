@@ -1,0 +1,115 @@
+# StockLedger Confidential — Full Technical & Proof Reference (llms-full.txt)
+
+Event: BNB Chain Privacy Hackathon (HackQuest) — Dec 15, 2026 (12:00 UTC) to Jan 15, 2027 (23:59 UTC)
+Track: Zama — Confidential Onchain Finance ($10,000 cUSDT pool)
+Network: BNB Smart Chain Testnet (Chain ID 97)
+Live App: https://stockledger-tracker.vercel.app
+GitHub: https://github.com/Fave-X/stockledger
+First Commit: 2026-12-18 19:04:42 +0100 (ad0300c) — 0 pre-window commits, 0 .env files in git history
+
+## 1. Core Thesis & One-Job Pitch
+
+One job: Let buyers split tokenised stock purchases across shallow pools in private steps without exposing their budget, step cap, price rule, running spend, or buy-vs-skip outcome on-chain.
+
+Why private RPCs are not enough:
+Private submission routes and 300ms sealed-batch auctions hide an order only until it lands. As soon as Step 1 settles in public storage, watchers see the buyer's growing balance and front-run Steps 2 through 10. StockLedger uses Zama FHEVM to compute on persistent encrypted state across every step.
+
+Real market data (repeatable script: scripts/build-pool-concentration.mjs -> data/pool-concentration.json):
+- 872 deployments scanned across BNB Chain, Solana, and Ethereum
+- 475 unique deduplicated trading pools
+- 66.3% tiny or inactive dust (<$10K)
+- $3,469 median pool depth ($90,987 average skewed by larger pools)
+- 10 address-pinned official BNB Chain stocks: NVDAB, TSLAB, GOOGLB, AAPLB, SPCXB, NVDAon, TSLAon, AAPLon, GOOGLon, MSFTon
+
+## 2. Why Real Users Stay Blind (Public Chain View vs. Disclosed Benchmark)
+
+Real users NEVER publish decrypted receipts. On-chain, bots and BscScan see only:
+- Identical gas (`0` gas diff between Plan #1 Step 2 and Step 3)
+- Identical receipt line counts (`74` logs on every step)
+- Scrambled 32-byte encrypted ciphertext handles (zero readable dollar amounts, limits, or outcomes)
+
+Plan #1 is our own test wallet voluntarily unlocked under the opt-in "Reveal Owner's Test Key (Benchmark Plan #1)" toggle in Proofs & Limits so judges can prove that buying and skipping produce indistinguishable public footprints.
+
+## 3. Verified Chain 97 Contracts (Sourcify exact_match: 4/4)
+
+| Contract | Role | Address | Sourcify Job ID |
+|---|---|---|---|
+| ConfidentialAccumulationProgram (V2) | Multi-step encrypted buying vault (atomic vault-held Desk inventory) | 0xdc3266b43A87381189142C2436494C0826d93179 | 8135cfd6-980c-434c-b92b-ba64fcad9d75 |
+| StockPriceOracle | Practice reference price board (never trusts caller calldata) | 0xA14F5315c4A904373CA33dD0Bd8FBFF578956a44 | 6af911b1-5ca2-4909-bc81-ebda7955501f |
+| ConfidentialNVDAB (cNVDAB) | OpenZeppelin ERC7984ERC20Wrapper (v0.6.0-rc.0, 6 decimals) | 0x5bFe4098da470978D7558Bf80c61DA51CA49B73D | e3ad32fb-f2a9-4601-9c8c-b0e2f2958d83 |
+| MockNVDAB (mNVDAB) | Clean non-multiplier 6-decimal practice stock token | 0x076548BdcB7036D192F9BD54b70A80e362B1Cd03 | 2cae0853-c796-40fd-8a86-dc39e7de70db |
+| ZamaCUSDCMock (cUSDCMock) | Official Zama confidential practice dollar wrapper | 0xbD875FBC6048461f703691793049Da082CeF9e78 | Zama protocol registry |
+| USDCMock | Underlying official Zama practice dollar token | 0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC | underlying() of cUSDCMock |
+| Separate Seller Desk Wallet | Pre-funded OTC/issuer cNVDAB inventory | 0x7e38e157dDB06deEdb721DBA25A59E17c574AB6f | Held inside Vault V2 |
+| Deployer / Buyer Wallet | Ran V2 Plan #1, Plan #2, and 3-wallet ACL proofs | 0xBaD325Ab629314358Ee25A82578B5DA63c099A9D | BscScan account |
+
+All custom contracts inherit ZamaMultiChainConfig (@fhevm/solidity@0.14.9) for zero-rewrite migration to BNB Mainnet (Chain ID 56).
+Frontend uses @zama-fhe/sdk@^3.10.0 (bscTestnet + web() Web Worker encryption) talking to https://relayer.testnet.zama.org.
+
+## 4. Complete Live Chain 97 Transaction Proof Ledger
+
+- Plan #1 createProgram (2026-12-29): 0x8eaf1c11f5c4b46f223e274d1082ccabe399f43a7737e4733aa5077d5feb4cdb (gas 1,836,111)
+- Plan #1 Step 1 (hidden: bought $10K, seq=1): 0xfe130550fcfef098313420628b295b46f468a601337af80645f2a233f378000f (block 151347751, gas 1,741,255, 74 logs)
+- Plan #1 Step 2 (hidden: bought $10K, seq=2): 0x0ea034c33a42d36236e582050275093cd48023d75fa7eabb146396ab9d1f7a4b (block 151347777, gas 1,743,267, 74 logs)
+- Plan #1 Step 3 (hidden: quiet $0 over $25K cap, seq=3): 0x08ce8152783e7d292609b04bcbca6319df5bcb1d4117b4276c41e84a95df3ae4 (block 151347800, gas 1,743,267, 74 logs)
+  -> Step 2 vs. Step 3 gas difference: 0 (exact match), 74 logs each
+- Plan #2 createProgram (price-drift test): 0xe746d24246b7e6c0c816fa3b0dd5ba190df917c40d7a0c86f9715c5b5555edb1
+- Plan #2 Step 1 (oracle jumped +3.00% > hidden 2.00% cap -> silent $0): 0x2462c0cbea5344d4dd145464de0e2e98ef8dbb6d99d34a7c11699846e82ab9b8 (block 151347848, gas 1,741,807, 74 logs)
+- 3-Wallet ACL grantAuditor (Auditor 4/4 allowed): 0xe3da31234d8342422a52dfc96d65ec750f2d65ed7faa0916b8f6ecdbcfc1e4ce (block 151348241, gas 297,716)
+- 3-Wallet ACL revokeAuditor (rotates 7/7 handles, revoked auditor & stranger 6/6 blocked): 0xea4ec18f76be2c741dccc1ff92ffe4d935d52ecb6783352b174981bd8069f2c4 (block 151348277, gas 629,582)
+- Oracle latestPriceSyncTx ($140.235): 0x56865a9e96473ec481092ab7ce98fc39b167edf31d38f47383d3b59e0b9f3021
+
+Live zero-wallet verification:
+Open Proofs & Limits -> click "Verify Live on Chain 97" (calls eth_getTransactionReceipt directly against https://data-seed-prebsc-1-s1.bnbchain.org:8545) and "Inspect Live Handles" (calls getProgramMeta + getProgramHandles for any Plan ID).
+
+## 5. Security Guarantees & Visibility Map
+
+Contract: contracts/src/ConfidentialAccumulationProgram.sol
+- Public metadata: owner, auditor, auditorExpiresAt, anchorPrice6, clipSeq, active, public oracle reference price, wrap/unwrap boundary amounts.
+- Encrypted (FHE): targetBudget, perClipCap, maxDeviationBps, spendSalt (internal), saltedTargetBudget (internal), saltedAccumulatedSpend (internal), reportedSpend, lastClipUsdc, lastClipShares, lastClipFilled, cUSDCMock/cNVDAB balances.
+- Plaintext divisor only: FHE.div(euint128, uint128(oraclePrice6)), reading exclusively from StockPriceOracle (never caller calldata).
+- Overflow protection: euint128 intermediate multiplication + MAX_SAFE_BUDGET ($100M) cap.
+- Zero-leak identical traces: branchless FHE.select dual-leg transfers + _warmTokenSlots in createProgram.
+- Atomic Desk inventory (V2): checks shares <= vaultStockBal in FHE before moving buyer dollars; gates share release on FHE.eq(actualUsdc, execUsdc); Desk can reclaim unused shares via withdrawDeskInventory.
+- Handle collision prevention: random non-zero 32-bit spendSalt added to internal accumulators.
+- Auditor revocation: rotates all 7 user-facing handles (+0 / xor false) and re-grants only vault + owner.
+
+## 6. HCU Compute Cost Benchmarks (Foundry)
+
+- createProgram: 2,033,288 global (cap 20,000,000) / 381,032 depth (cap 5,000,000)
+- executeClip (fill): 5,298,352 global / 3,173,064 depth
+- executeClip (skip): 5,298,352 global / 3,173,064 depth
+- grantAuditor: 0 global / 0 depth
+- revokeAuditor (rotates 7 handles): 820,032 global / 133,000 depth
+
+## 7. Real vs. Practice Mock
+
+REAL:
+- Deployed V2 vault, oracle, and ERC-7984 cNVDAB wrapper on Chain 97 (4/4 Sourcify exact_match)
+- Live browser Web Worker encryption and Zama testnet unlock server (relayer.testnet.zama.org)
+- Live Plan #1, Plan #2, and 3-wallet ACL on-chain transactions
+- Multi-chain 475-pool scan from DexScreener + public RPCs and 10 address-pinned BNB stocks
+
+PRACTICE MOCKS:
+- MockNVDAB, USDCMock, cUSDCMock, and vault-held Desk inventory (no real money; avoids BEP-677 multiplier drift)
+- StockPriceOracle updater board (synced from Yahoo Finance; mainnet uses Chainlink Data Streams or Pyth)
+- Copy-trade % drift scenarios (0%, 1.5%, 3.0%) in the 5-step calculator
+
+## 8. Honest Limits
+
+1. Public wallet addresses, stock ticker, block timestamps, and step counters stay visible.
+2. One-time ERC-20 wrap/unwrap into or out of ERC7984ERC20Wrapper reveals that amount publicly once.
+3. Partial revocability: past handles decrypted before revocation cannot be un-seen; revokeAuditor blocks future reads/updates.
+4. Asynchronous 2-phase unwrap latency (proven in contracts/tests; omitted from main 3-step buying UI).
+5. Official BNB bStocks use BEP-677 share multipliers for dividends/splits; mainnet requires a multiplier-aware wrapper.
+6. Testnet mocks (MockNVDAB, USDCMock, cUSDCMock, Desk inventory, StockPriceOracle updater).
+7. Underlying issuer freeze risk (e.g., Circle froze ~$12.6M in a pooled private USDC contract in May 2026 under court order).
+
+## 9. Tests, CI & Local Run Commands
+
+CI workflow: .github/workflows/ci.yml (Node 22 + Foundry)
+- Frontend typecheck: npm run typecheck (exit 0)
+- Frontend unit tests: npm test (13/13 passed)
+- Production build: npm run build (exit 0)
+- Smart contract + FHE + fuzz tests: cd contracts && forge test -vv --no-dynamic-test-linking (24/24 passed, incl. 2 fuzz suites)
+- Rebuild 475-pool census: npm run census:pools

@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web-and-tests:
+    name: Typecheck, Unit Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run frontend unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+  contracts:
+    name: Foundry Contract & FHE Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install contract dependencies
+        run: |
+          if [ ! -d lib/forge-std ]; then
+            forge install --no-git foundry-rs/forge-std@v1.11.0
+          fi
+          if [ ! -d lib/encrypted-types ]; then
+            forge install --no-git confidential-token-association/encrypted-types@v0.4.0
+          fi
+          if [ ! -d lib/fhevm-forge ]; then
+            forge install --no-git fhevm-forge=zama-ai/fhevm-forge@v0.14.1
+          fi
+          if [ ! -d lib/openzeppelin-contracts ]; then
+            forge install --no-git OpenZeppelin/openzeppelin-contracts@v5.3.0
+          fi
+          if [ ! -d lib/openzeppelin-confidential-contracts ]; then
+            forge install --no-git OpenZeppelin/openzeppelin-confidential-contracts@v0.6.0-rc.0
+          fi
+          forge soldeer install
+
+      - name: Run Foundry tests
+        run: forge test -vv --no-dynamic-test-linking
