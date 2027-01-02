@@ -14,9 +14,9 @@ Live App (works with **zero wallet**): [https://stockledger-tracker.vercel.app](
 |---|---|---|
 | **Use Case (Value & Necessity)** | Shallow pools (`66.3%` tiny/inactive, `$3,469` median) force multi-step buys; private submission routes stop hiding balances after Step 1 settles | **BNB Stock Pools** tab & [`THREAT-MODEL.md`](THREAT-MODEL.md) |
 | **Confidentiality Design** | Hidden budget, per-step cap, price drift rule, salted running totals, atomic Desk inventory check, branchless `FHE.select` dual-leg transfers (`74` logs each, **`0` gas diff** on Step 2 vs. Step 3), and `7/7` handle rotation on revoke | [`ConfidentialAccumulationProgram.sol`](contracts/src/ConfidentialAccumulationProgram.sol) & [`visibility.json`](visibility.json) |
-| **Functionality** | Live on BNB Smart Chain Testnet (Chain ID 97), `4/4` Sourcify `exact_match`, V2 Plan `#1` 3-step & Plan `#2` `+3.00%` price-rise skip receipts, `6/6` allowed / `6/6` refused live 3-wallet ACL test | Sections 2–4 below & **Proofs & Limits** tab |
-| **User Experience (UX)** | Opens directly on **Private Buy** with focused 3-tab menu (`Market Explorer` collapsible), honest 4-prompt setup copy, encryption progress indicator, and zero-wallet proofs in **Proofs & Limits** | [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app) |
-| **Mainnet Readiness** | `ZamaMultiChainConfig` (Chain ID 56 ready), `24/24` Foundry tests (incl. 2 fuzz suites), `12/12` frontend tests, HCU benchmarks, atomic vault-held Desk inventory, 30-day live Yahoo Finance oracle sync, `BEP-677` multiplier note, Circle May 2026 freeze precedent | Section 5 below & [`THREAT-MODEL.md`](THREAT-MODEL.md) |
+| **Functionality** | Live on BNB Smart Chain Testnet (Chain ID 97), `4/4` Sourcify `exact_match`, V2 Plan `#1` 3-step & Plan `#2` `+3.00%` price-rise skip receipts, `6/6` allowed / `6/6` refused live 3-wallet ACL test, **1-click live Chain 97 RPC receipt verifier + ciphertext inspector** | Sections 2–5 below & **Proofs & Limits** tab |
+| **User Experience (UX)** | Opens directly on **Private Buy** with focused 3-tab menu (`Market Explorer` collapsible), honest 4-prompt setup copy, encryption progress indicator, **shareable PNG Proof Receipt Card**, and zero-wallet proofs in **Proofs & Limits** | [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app) |
+| **Mainnet Readiness** | `ZamaMultiChainConfig` (Chain ID 56 ready), `24/24` Foundry tests (incl. 2 fuzz suites), `13/13` frontend tests, HCU benchmarks, atomic vault-held Desk inventory, 30-day live Yahoo Finance oracle sync, `BEP-677` multiplier note, Circle May 2026 freeze precedent | Section 6 below & [`THREAT-MODEL.md`](THREAT-MODEL.md) |
 
 ---
 
@@ -24,13 +24,14 @@ Live App (works with **zero wallet**): [https://stockledger-tracker.vercel.app](
 
 1. Open [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app). It opens directly on **Private Buy** (ready to connect a wallet and test all 3 steps immediately, with optional Auditor & Access Test tucked under *More options*).
 2. Click **Proofs & Limits** in the left menu (or the button at the bottom of **Private Buy**). No wallet is required.
-3. Check **Live Chain Readout (Chain 97)**: it reads Chain 97 directly (`feeds` + `maxStaleness` + `deskInventoryReady`) for the live Yahoo Finance `NVDAb` reference price (`$140.235`, `Fresh`), total plan count, Seller Desk status (`Funded & Atomic`, held inside the V2 vault), and `4 / 4 exact match` Sourcify status.
-4. Inspect **Live 3-Step Proof** (V2 Plan `#1` real BscScan receipts: Steps 1 & 2 bought shares, Step 3 silently skipped — Step 2 & Step 3 both emitted **`74` receipt lines with `0` gas diff**), **Live Price-Rise Guard Proof** (Plan `#2`: `+3.00%` oracle jump above hidden `2.00%` cap → silent `$0` skip, `74` logs), **How StockLedger Compares**, **Who Can Read Locked Numbers** (`6/6 permitted · 6/6 refused`, `7/7` handles rotated), **Privacy Compute Cost vs. Network Limits**, **Verified Contracts**, and **Honest Limits**.
-5. Click **BNB Stock Pools** in the left menu to see all `10` address-pinned official BNB Chain stocks, the 5-step public vs. private cost calculator, and the expandable `475`-pool census (`66.3%` tiny/inactive dust, `$3,469` median pool depth).
+3. Click **Verify Live on Chain 97** on the **Shareable Proof Receipt Card** — your browser queries BNB Testnet directly (`eth_getTransactionReceipt`) with zero wallet and verifies **`0` gas diff**, **`74` logs each**, and the live block number. You can also **Download Proof Card (PNG)** or use **Inspect Live Handles** to read all 7 raw 32-byte scrambled ciphertext codes from any live plan.
+4. Check **Live Chain Readout (Chain 97)**: it reads Chain 97 directly (`feeds` + `maxStaleness` + `deskInventoryReady`) for the live Yahoo Finance `NVDAb` reference price (`$140.235`, `Fresh`), total plan count, Seller Desk status (`Funded & Atomic`, held inside the V2 vault), and `4 / 4 exact match` Sourcify status.
+5. Inspect **Live 3-Step Proof** (V2 Plan `#1` real BscScan receipts: Steps 1 & 2 bought shares, Step 3 silently skipped — Step 2 & Step 3 both emitted **`74` receipt lines with `0` gas diff**), **Live Price-Rise Guard Proof** (Plan `#2`: `+3.00%` oracle jump above hidden `2.00%` cap → silent `$0` skip, `74` logs), **How StockLedger Compares**, **Who Can Read Locked Numbers** (`6/6 permitted · 6/6 refused`, `7/7` handles rotated), **Privacy Compute Cost vs. Network Limits**, **Verified Contracts**, and **Honest Limits**.
+6. Click **BNB Stock Pools** in the left menu to see all `10` address-pinned official BNB Chain stocks, the 5-step public vs. private cost calculator, and the expandable `475`-pool census (`66.3%` tiny/inactive dust, `$3,469` median pool depth).
 
 ---
 
-## 2. Verified Chain 97 Contracts (Sourcify Exact Match)
+## 3. Verified Chain 97 Contracts (Sourcify Exact Match)
 
 | Contract | Role | Address (BscScan) | Sourcify Job ID |
 |---|---|---|---|
@@ -44,7 +45,7 @@ Live App (works with **zero wallet**): [https://stockledger-tracker.vercel.app](
 
 ---
 
-## 3. Live V2 Identical-Trace Proofs (Plan `#1` Budget Cap + Plan `#2` Price-Rise Guard)
+## 4. Live V2 Identical-Trace Proofs (Plan `#1` Budget Cap + Plan `#2` Price-Rise Guard)
 
 Hidden settings encrypted inside V2 Plan `#1` (`createProgram` tx [`0x8eaf1c...b4cdb`](https://testnet.bscscan.com/tx/0x8eaf1c11f5c4b46f223e274d1082ccabe399f43a7737e4733aa5077d5feb4cdb)): **`$25,000`** total budget · **`$15,000`** max per step · **`2.00%`** max price drift · **`$140.235`** live Yahoo Finance oracle anchor price.
 
@@ -60,7 +61,7 @@ Hidden settings encrypted inside V2 Plan `#1` (`createProgram` tx [`0x8eaf1c...b
 
 ---
 
-## 4. Live 3-Wallet Access Control Proof (`6/6` Permitted · `6/6` Refused)
+## 5. Live 3-Wallet Access Control Proof (`6/6` Permitted · `6/6` Refused)
 
 Run via [`contracts/script/verify-phase4-3wallet.mjs`](contracts/script/verify-phase4-3wallet.mjs) on Chain 97 (`2026-12-29T18:19:13.834Z`):
 
@@ -79,7 +80,7 @@ Run via [`contracts/script/verify-phase4-3wallet.mjs`](contracts/script/verify-p
 
 ---
 
-## 5. Privacy Compute Cost (HCU) Benchmarks vs. Zama Limits
+## 6. Privacy Compute Cost (HCU) Benchmarks vs. Zama Limits
 
 Measured in Foundry (`contracts/test/ConfidentialAccumulationProgram.t.sol`, `24/24` tests passing incl. 2 fuzz suites):
 
@@ -93,7 +94,7 @@ Measured in Foundry (`contracts/test/ConfidentialAccumulationProgram.t.sol`, `24
 
 ---
 
-## 6. Hackathon Eligibility, Real vs. Mocked & AI Disclosure
+## 7. Hackathon Eligibility, Real vs. Mocked & AI Disclosure
 
 - **Git commit audit (DQ check):** Clean in-window history — oldest `2026-12-18 19:04:42 +0100` (`ad0300c`), **`0` pre-window commits** (hackathon opened Dec 15, 2026 12:00 UTC).
 - **Secret safety:** `contracts/.env` is git-ignored and has zero history across all commits (`git log --all --full-history -- "**/.env*"` returns empty).
@@ -107,7 +108,7 @@ Measured in Foundry (`contracts/test/ConfidentialAccumulationProgram.t.sol`, `24
 # Run all 24 Foundry contract + privacy + fuzz + HCU tests
 cd contracts && forge test -vv --no-dynamic-test-linking
 
-# Run frontend unit tests (12 tests)
+# Run frontend unit tests (13 tests)
 npm test
 
 # Rebuild the repeatable multi-chain pool concentration dataset

@@ -8,8 +8,10 @@ import {
 } from '../src/lib/leakSimulator.ts';
 import {
   CONTRACTS,
+  MAX_SAFE_BUDGET_USD,
   VERIFIED_LIVE_EVIDENCE,
   shortHex,
+  validatePlanInputs,
 } from '../src/lib/confidentialDesk.ts';
 import { TOKEN_REGISTRY } from '../shared/registry.ts';
 
@@ -121,5 +123,32 @@ describe('Contract registry & live Chain 97 evidence invariants', () => {
     assert.equal(VERIFIED_LIVE_EVIDENCE.threeWalletAclProof.rotatedHandleCount, 7);
     assert.equal(VERIFIED_LIVE_EVIDENCE.foundry.passed, 24);
     assert.equal(VERIFIED_LIVE_EVIDENCE.foundry.failed, 0);
+  });
+
+  it('validates plan budget bounds and rejects invalid inputs clearly', () => {
+    assert.equal(
+      validatePlanInputs({ targetUsd: '25000', perClipCapUsd: '15000', maxDeviationPct: '2.0' }),
+      null,
+    );
+    assert.match(
+      validatePlanInputs({ targetUsd: '0', perClipCapUsd: '100', maxDeviationPct: '2' }) ?? '',
+      /positive/i,
+    );
+    assert.match(
+      validatePlanInputs({
+        targetUsd: String(MAX_SAFE_BUDGET_USD + 1),
+        perClipCapUsd: '1000',
+        maxDeviationPct: '2',
+      }) ?? '',
+      /100,000,000/,
+    );
+    assert.match(
+      validatePlanInputs({ targetUsd: '10000', perClipCapUsd: '15000', maxDeviationPct: '2' }) ?? '',
+      /higher than/i,
+    );
+    assert.match(
+      validatePlanInputs({ targetUsd: '25000', perClipCapUsd: '10000', maxDeviationPct: '75' }) ?? '',
+      /0% and 50%/,
+    );
   });
 });

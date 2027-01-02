@@ -2,7 +2,7 @@
 
 Track: **Zama — Confidential Onchain Finance** (`$10,000 cUSDT` pool)  
 Event: **BNB Chain Privacy Hackathon** (HackQuest)  
-Today: **December 26, 2026**
+Today: **January 2, 2027**
 
 ---
 
@@ -12,7 +12,8 @@ Today: **December 26, 2026**
 |---|---|---:|---|
 | Dec 15, 2026 (12:00 UTC) | Hackathon window opened | — | Verified (`ad0300c` on Dec 18) |
 | Dec 26, 2026 | Working live app + Chain 97 proofs + beginner UI complete | `0` | **Done** (`b697935`) |
-| Dec 27 – Jan 10, 2027 | Real domain, 5–10 real Chain 97 testers, community posts | `1–15` | **Open (user-side)** |
+| Dec 29, 2026 – Jan 2, 2027 | V2 atomic vault (`0` gas diff), Auditor UX fixes, OG card, Proof Receipt Card & live RPC verifier | `1–7` | **Done** |
+| Jan 2 – Jan 10, 2027 | Real domain, 5–10 real Chain 97 testers, community posts | `7–15` | **Open (user-side)** |
 | **Jan 11, 2027** | **Code freeze** — no new features, demo path only | `16` | Planned |
 | **Jan 13, 2027** | **Record the 2:35 demo video twice** (verify public/unlisted) | `18` | Planned |
 | **Jan 14, 2027** | **Submit all 4 HackQuest links (24h+ early)** | `19` | Target |
@@ -140,7 +141,7 @@ Short, plain-English 2-sentence answers if a judge asks about your core contract
 |---|---|---|---|
 | 1 | No scope creep — one sharp core demo | **PASS** | Single contract `ConfidentialAccumulationProgram.sol` + clean 3-step `Private Buy` |
 | 2 | Problem pitched before solution | **PASS** | `README.md` opens with `66.3%` dust / `$3,469` median pool data |
-| 3 | One clear "aha" moment (not a feature tour) | **PASS** | 5-beat script centers on Step 2 buy vs. Step 3 silent `$0` skip (`12` gas diff) |
+| 3 | One clear "aha" moment (not a feature tour) | **PASS** | 5-beat script centers on Step 2 buy vs. Step 3 silent `$0` skip (`0` gas diff) |
 | 4 | Core demo works without fragile live WiFi | **PASS** | Pre-settled Plan `#1` receipts + cached `475`-pool scan + `Proofs & Limits` |
 | 5 | Built directly against Zama's 5-criterion rubric | **PASS** | Mapped explicitly in `README.md` and `JUDGES.md` |
 | 6 | All 4 HackQuest links accounted for | **OPEN** | Repo & app live; video (Jan 13) + X thread (Jan 14) remaining |
@@ -148,7 +149,7 @@ Short, plain-English 2-sentence answers if a judge asks about your core contract
 | 8 | Visible UI (not backend-heavy) | **PASS** | Live screenshots in `README.md`, beginner-friendly **Private Buy** UI |
 | 9 | Builder can explain the core 20% | **PASS** | 6-question Judge Q&A cheat sheet above |
 | 10 | Submitted early with verified public links | **OPEN** | Target **Jan 14** (24h+ before Jan 15, 23:59 UTC) |
-| 11 | Clean build-window commit history | **PASS** | `10` commits starting Dec 18 (`> Dec 15`), `0` pre-window, `0` secrets |
+| 11 | Clean build-window commit history | **PASS** | `21+` commits starting Dec 18 (`> Dec 15`), `0` pre-window, `0` secrets |
 | 12 | Organizers' exact phrases & AI disclosure | **PASS** | All 5 Zama rubric phrases + Real vs. Mocked + AI disclosure in `README.md` |
 | 13 | Uses newest stack (`@fhevm/solidity@0.14.9`, `@zama-fhe/sdk@3.10.0`, `ZamaMultiChainConfig`) | **PASS** | Verified `4/4` Sourcify `exact_match` |
 | 14 | Non-generic polished UI | **PASS** | Clean custom design system, zero clutter, verified live with `0` console errors |

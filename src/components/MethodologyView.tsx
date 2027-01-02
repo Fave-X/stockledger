@@ -15,6 +15,7 @@ import {
   type LiveChainSnapshot,
 } from '../lib/confidentialDesk.ts';
 import { formatRelativeAge } from '../lib/leakSimulator.ts';
+import { ProofReceiptCard } from './ProofReceiptCard.tsx';
 
 export function MethodologyView() {
   const [health, setHealth] = useState<AdapterHealthResponse | null>(null);
@@ -138,6 +139,9 @@ export function MethodologyView() {
           </div>
         </div>
       </section>
+
+      {/* 1.5. Shareable Henad-Style Proof Receipt Card + Live Chain 97 Verifier */}
+      <ProofReceiptCard totalPlans={snapshot?.totalPlans ?? 3} />
 
       {/* 2. Live 3-Step Proof */}
       <section className="card cd-section" aria-labelledby="pl-proof-title">

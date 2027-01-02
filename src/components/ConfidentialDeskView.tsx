@@ -39,6 +39,7 @@ import {
   shortHex,
   testLiveAclCheck,
   unlockPrivateState,
+  validatePlanInputs,
   type AclProbeResult,
   type AuditorSharedPlan,
   type LiveChainSnapshot,
@@ -327,15 +328,13 @@ export function ConfidentialDeskView({
   const handleCreatePlan = async (e: FormEvent) => {
     e.preventDefault();
     if (!account || !walletClient) return;
-    const t = Number(targetUsd);
-    const c = Number(perClipCapUsd);
-    const d = Number(maxDeviationPct);
-    if (!Number.isFinite(t) || t <= 0 || !Number.isFinite(c) || c <= 0) {
-      setActionError('Enter positive dollar amounts for both total budget and max per buy.');
-      return;
-    }
-    if (!Number.isFinite(d) || d < 0 || d > 50) {
-      setActionError('Enter a price rise limit between 0% and 50%.');
+    const validationError = validatePlanInputs({
+      targetUsd,
+      perClipCapUsd,
+      maxDeviationPct,
+    });
+    if (validationError) {
+      setActionError(validationError);
       return;
     }
 
@@ -1427,14 +1426,15 @@ export function ConfidentialDeskView({
       {/* Quiet Link to Full Judge Proofs & Honest Limits */}
       <footer className="cd-proof-banner">
         <span>
-          Looking for live receipts, verified contracts, permission tests, or honest limits?
+          Judges: inspect the shareable Proof Receipt Card, run live Chain 97 verification, or view
+          raw ciphertext handles.
         </span>
         <button
           type="button"
           className="cd-secondary-btn"
           onClick={() => onNavigate('sources')}
         >
-          <span>View Proofs &amp; Limits</span>
+          <span>Open Proof Receipt &amp; Verifier</span>
           <ArrowRight size={14} />
         </button>
       </footer>

@@ -32,12 +32,12 @@ In our scan of `475` unique tokenised stock pools, `66.3%` sit tiny or inactive 
 |---|---|
 | **What it is** | Confidential multi-step stock buying desk + real BNB Chain pool-depth research terminal |
 | **Who it's for** | Funds, DAOs, treasuries, and analysts buying tokenised stocks in shallow pools |
-| **Live Chain 97 proof** | 3-step identical-trace receipts (`74` logs each, **`0` gas diff** on Step 2 vs. Step 3) + live `+3.00%` price-rise skip proof + 3-wallet ACL proof (`6/6` allowed, `6/6` refused, `7/7` handles rotated) |
+| **Live Chain 97 proof** | 3-step identical-trace receipts (`74` logs each, **`0` gas diff** on Step 2 vs. Step 3) + live `+3.00%` price-rise skip proof + 3-wallet ACL proof (`6/6` allowed, `6/6` refused, `7/7` handles rotated) + **zero-wallet live RPC verifier & downloadable PNG Proof Receipt Card** |
 | **Contracts** | 4 Sourcify `exact_match` contracts inheriting `ZamaMultiChainConfig` (V2 Vault holds atomic Desk inventory; ready for Chain ID 56) |
 | **Pool census** | `475` unique deduplicated pools scanned (`872` deployments) · `66.3%` tiny/inactive dust · `$3,469` median pool |
 | **BNB flagships** | `10` address-pinned official tokens (`NVDAB`, `TSLAB`, `GOOGLB`, `AAPLB`, `SPCXB`, `NVDAon`, `TSLAon`, `AAPLon`, `GOOGLon`, `MSFTon`) |
 | **Try it** | [stockledger-tracker.vercel.app](https://stockledger-tracker.vercel.app) — **Private Buy** is ready on load; zero-wallet receipts live in **Proofs & Limits** |
-| **Verification** | `forge test` (`24/24`, incl. 2 fuzz suites), `npm test` (`12/12`), `npm run typecheck`, `npm run build`, live Chain 97 receipts |
+| **Verification** | `forge test` (`24/24`, incl. 2 fuzz suites), `npm test` (`13/13`), `npm run typecheck`, `npm run build`, live Chain 97 RPC receipts |
 
 **Reviewing with an AI assistant?** Every claim below links directly to the source file or live receipt that enforces it; jump to [Everything StockLedger does](#everything-stockledger-does), [Under the hood](#under-the-hood), [How StockLedger meets the hackathon](#how-stockledger-meets-the-hackathon), and the [Code map](#code-map).
 
@@ -142,7 +142,7 @@ Implemented in [`src/components/ConfidentialDeskView.tsx`](src/components/Confid
 |---|---|---|
 | **Private Buy (default landing)** | Shows Steps 1–3 and **Unlock My Private Numbers** immediately (connect wallet, `$50K` play money setup, lock secret rules, buy a slice privately, unlock balances) | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx) |
 | **More options (collapsible)** | Tucks **Temporary Auditor Pass** (timed share + revoke/rotate all 7 codes) and **Try Peeking at Demo Plan #1** out of the main flow | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx) |
-| **Proofs &amp; Limits (zero wallet)** | Live Chain 97 readout, Plan `#1` 3-step receipt strip, 3-wallet ACL scorecard (`6/6` allowed, `6/6` refused), HCU cost table, Sourcify exact match table, honest limits, and expandable live feed status | [`MethodologyView.tsx`](src/components/MethodologyView.tsx) |
+| **Proofs &amp; Limits (zero wallet)** | **Shareable Proof Receipt Card** (`Plan #1`, `Plan #2`, `3-Wallet ACL`), **Verify Live on Chain 97** RPC button, **Live Ciphertext Inspector** (reads all 7 raw 32-byte handles from any plan), **Download Proof Card (PNG)**, HCU table, Sourcify exact match table, honest limits, and feed status | [`MethodologyView.tsx`](src/components/MethodologyView.tsx), [`ProofReceiptCard.tsx`](src/components/ProofReceiptCard.tsx) |
 
 </details>
 
@@ -214,8 +214,8 @@ Built for the **BNB Chain Privacy Hackathon — Zama: Confidential Onchain Finan
 | **Use Case (Value & Necessity)** | Private submission routes hide one swap only until it lands; shallow pools (`66.3%` tiny/inactive, `$3,469` median) force multi-step buys that expose growing positions unless state stays encrypted across steps | [`THREAT-MODEL.md`](THREAT-MODEL.md), [`BnbMarketLeakLabView.tsx`](src/components/BnbMarketLeakLabView.tsx) |
 | **Confidentiality Design** | Encrypts `targetBudget`, `perClipCap`, `maxDeviationBps`, salted running totals, and `lastClip*` outcomes in `euint64`/`ebool`; enforces atomic Desk inventory + `FHE.select` dual-leg zero transfers (**`0` gas diff**, `74` logs each); rotates all `7` live handles on auditor revoke | [`ConfidentialAccumulationProgram.sol`](contracts/src/ConfidentialAccumulationProgram.sol), [`visibility.json`](visibility.json) |
 | **Functionality** | Deployed end-to-end on BNB Smart Chain Testnet (Chain ID 97) with `@fhevm/solidity@0.14.9` (`ZamaMultiChainConfig`), `@zama-fhe/sdk@3.10.0` (`bscTestnet` + `web()`), 4 Sourcify `exact_match` contracts, live Plan `#1` 3-step & Plan `#2` price-drift receipts, and live 3-wallet ACL test (`6/6` allowed, `6/6` refused) | [`JUDGES.md`](JUDGES.md), [`contracts/deployments/bsc-testnet.json`](contracts/deployments/bsc-testnet.json) |
-| **User Experience (UX)** | Opens directly on **Private Buy** with focused 3-tab menu (older multi-chain tools neatly tucked under collapsible **Market Explorer**), honest 4-prompt setup copy, inline encryption progress, stock-handoff notice, and zero-wallet proofs inside **Proofs & Limits** | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx), [`MethodologyView.tsx`](src/components/MethodologyView.tsx) |
-| **Mainnet Readiness** | Inherits `ZamaMultiChainConfig` (zero-rewrite move to Chain ID 56), `24/24` Foundry tests (incl. 2 fuzz suites) + `12/12` frontend tests + HCU benchmarks under caps, atomic vault-held Desk inventory (`withdrawDeskInventory`), 30-day live Yahoo Finance oracle sync + GitHub Action, `BEP-677` multiplier note, and May 2026 Circle `~$12.6M` freeze precedent disclosure | [`THREAT-MODEL.md`](THREAT-MODEL.md), [`ConfidentialAccumulationProgram.t.sol`](contracts/test/ConfidentialAccumulationProgram.t.sol) |
+| **User Experience (UX)** | Opens directly on **Private Buy** with focused 3-tab menu (older multi-chain tools neatly tucked under collapsible **Market Explorer**), honest 4-prompt setup copy, inline encryption progress, stock-handoff notice, and a **shareable zero-wallet Proof Receipt Card with live Chain 97 RPC verification** inside **Proofs & Limits** | [`ConfidentialDeskView.tsx`](src/components/ConfidentialDeskView.tsx), [`ProofReceiptCard.tsx`](src/components/ProofReceiptCard.tsx), [`MethodologyView.tsx`](src/components/MethodologyView.tsx) |
+| **Mainnet Readiness** | Inherits `ZamaMultiChainConfig` (zero-rewrite move to Chain ID 56), `24/24` Foundry tests (incl. 2 fuzz suites) + `13/13` frontend tests + HCU benchmarks under caps, atomic vault-held Desk inventory (`withdrawDeskInventory`), 30-day live Yahoo Finance oracle sync + GitHub Action, `BEP-677` multiplier note, and May 2026 Circle `~$12.6M` freeze precedent disclosure | [`THREAT-MODEL.md`](THREAT-MODEL.md), [`ConfidentialAccumulationProgram.t.sol`](contracts/test/ConfidentialAccumulationProgram.t.sol) |
 
 ### What is Real vs. Practice Mock
 
@@ -247,20 +247,20 @@ stockledger/
 │   ├── deployments/      # Verified Chain 97 addresses, Sourcify IDs, 3-clip & 3-wallet proofs
 │   ├── script/           # Deploy scripts & live verification scripts (Phase 1, 2, 4)
 │   ├── src/              # MockNVDAB, ConfidentialNVDAB, StockPriceOracle, ConfidentialAccumulationProgram
-│   └── test/             # 12 Foundry tests including identical-trace gas/logs & HCU profiling
+│   └── test/             # 24 Foundry tests (incl. 2 fuzz suites, identical-trace gas/logs & HCU profiling)
 ├── data/                 # Repeatable pool-concentration.json dataset
-├── public/               # Static assets (favicon.svg)
+├── public/               # Static assets (favicon.svg, og-card.png social preview card)
 ├── scripts/              # Repeatable multi-chain pool census script (build-pool-concentration.mjs)
 ├── server/               # Express dev server, RPC/DexScreener/Yahoo adapters & aggregator
 ├── shared/               # Shared types & address-pinned multi-chain stock registry
-├── src/                  # React 19 UI (ConfidentialDeskView, BnbMarketLeakLabView, charts, table)
-├── tests/                # Frontend unit tests (simulator math, outlier filter, evidence invariants)
+├── src/                  # React 19 UI (ConfidentialDeskView, ProofReceiptCard, BnbMarketLeakLabView, charts, table)
+├── tests/                # Frontend unit tests (simulator math, outlier filter, plan bounds, evidence invariants)
 ├── JUDGES.md             # 2-minute judge walkthrough & verified receipt tables
 ├── PROJECT_BRIEF.md      # Locked hackathon scope, trap fixes, and build log
 ├── SUBMISSION_KIT.md     # Draft X launch thread, video shot list & submission checklist
 ├── THREAT-MODEL.md       # Plain-English security protections & honest limitations
 ├── visibility.json       # Machine-readable field-by-field public vs. encrypted map
-├── package.json          # Dependencies and scripts (dev, build, typecheck, census:pools)
+├── package.json          # Dependencies and scripts (dev, build, typecheck, test, census:pools)
 ├── vercel.json           # Vite build & SPA rewrite configuration
 └── vite.config.ts        # Vite config supporting Zama Web Worker encryption bundle
 ```

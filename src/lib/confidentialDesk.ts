@@ -755,7 +755,21 @@ export async function launchEncryptedPlan(
     eventName: 'ProgramCreated',
     logs: receipt.logs,
   });
-  const programId = created[0]?.args.programId?.toString() ?? '1';
+  let programId = created[0]?.args.programId?.toString();
+  if (!programId) {
+    const nextId = await publicClient.readContract({
+      address: CONTRACTS.ACCUMULATION_VAULT,
+      abi: vaultAbi,
+      functionName: 'nextProgramId',
+    });
+    if (nextId > 1n) {
+      programId = (nextId - 1n).toString();
+    } else {
+      throw new Error(
+        'Plan created on-chain, but its Plan ID could not be read. Check your wallet on BscScan.',
+      );
+    }
+  }
   onStatus(`Hidden buying plan #${programId} launched.`);
   return { programId, txHash, gasUsed: receipt.gasUsed.toString() };
 }
@@ -1153,4 +1167,164 @@ export async function testLiveAclCheck(
       message,
     };
   }
+}
+
+export interface LiveVerifiedReceipt {
+  label: string;
+  txHash: Hex;
+  status: 'success' | 'reverted';
+  gasUsed: string;
+  gasUsedRaw: bigint;
+  logCount: number;
+  blockNumber: string;
+}
+
+export interface LiveReceiptVerification {
+  checkedAtIso: string;
+  latestBlock: string;
+  latencyMs: number;
+  allMatched: boolean;
+  step2VsStep3GasDiff: string;
+  allLogCountsEqual: boolean;
+  receipts: LiveVerifiedReceipt[];
+}
+
+export interface LivePlanCiphertextView {
+  programId: string;
+  owner: Address;
+  auditor: Address;
+  auditorExpiresAt: number;
+  anchorPriceFormatted: string;
+  clipSeq: number;
+  active: boolean;
+  handles: Array<{
+    key: string;
+    label: string;
+    handle: Hex;
+  }>;
+}
+
+export const MAX_SAFE_BUDGET_USD = 100_000_000;
+
+export function validatePlanInputs(params: {
+  targetUsd: string;
+  perClipCapUsd: string;
+  maxDeviationPct: string;
+}): string | null {
+  const t = Number(params.targetUsd);
+  const c = Number(params.perClipCapUsd);
+  const d = Number(params.maxDeviationPct);
+  if (!Number.isFinite(t) || t <= 0 || !Number.isFinite(c) || c <= 0) {
+    return 'Enter positive dollar amounts for both total budget and max per buy.';
+  }
+  if (t > MAX_SAFE_BUDGET_USD) {
+    return 'Total hidden budget cannot exceed $100,000,000 (contract safety limit).';
+  }
+  if (c > t) {
+    return 'Max per buy cannot be higher than your total hidden budget.';
+  }
+  if (!Number.isFinite(d) || d < 0 || d > 50) {
+    return 'Enter a price rise limit between 0% and 50%.';
+  }
+  return null;
+}
+
+export async function verifyProofReceiptsLive(
+  publicClient: PublicClient,
+): Promise<LiveReceiptVerification> {
+  const start = Date.now();
+  const targets: Array<{ label: string; txHash: Hex }> = [
+    ...VERIFIED_LIVE_EVIDENCE.clips.map((c) => ({
+      label: `Plan #1 · ${c.label}`,
+      txHash: c.txHash as Hex,
+    })),
+    {
+      label: `Plan #${VERIFIED_LIVE_EVIDENCE.priceDriftProof.programId} · Price Guard (+3%)`,
+      txHash: VERIFIED_LIVE_EVIDENCE.priceDriftProof.txHash as Hex,
+    },
+  ];
+
+  const [latestBlock, rawReceipts] = await Promise.all([
+    publicClient.getBlockNumber(),
+    Promise.all(targets.map((t) => publicClient.getTransactionReceipt({ hash: t.txHash }))),
+  ]);
+
+  const receipts: LiveVerifiedReceipt[] = targets.map((t, idx) => {
+    const r = rawReceipts[idx];
+    return {
+      label: t.label,
+      txHash: t.txHash,
+      status: r.status === 'success' ? 'success' : 'reverted',
+      gasUsed: r.gasUsed.toLocaleString('en-US'),
+      gasUsedRaw: r.gasUsed,
+      logCount: r.logs.length,
+      blockNumber: r.blockNumber.toString(),
+    };
+  });
+
+  const step2Gas = receipts[1]?.gasUsedRaw ?? 0n;
+  const step3Gas = receipts[2]?.gasUsedRaw ?? 0n;
+  const diff = step2Gas >= step3Gas ? step2Gas - step3Gas : step3Gas - step2Gas;
+  const firstLogs = receipts[0]?.logCount ?? 0;
+  const allLogCountsEqual = receipts.every((r) => r.logCount === firstLogs && firstLogs > 0);
+  const allMatched =
+    receipts.every((r) => r.status === 'success') && diff === 0n && allLogCountsEqual;
+
+  return {
+    checkedAtIso: new Date().toISOString(),
+    latestBlock: latestBlock.toString(),
+    latencyMs: Date.now() - start,
+    allMatched,
+    step2VsStep3GasDiff: diff.toString(),
+    allLogCountsEqual,
+    receipts,
+  };
+}
+
+export async function inspectPlanLiveOnChain(
+  publicClient: PublicClient,
+  programId: string,
+): Promise<LivePlanCiphertextView> {
+  const cleaned = programId.trim();
+  if (!/^[1-9]\d*$/.test(cleaned)) {
+    throw new Error('Enter a valid Plan ID (1, 2, 3…).');
+  }
+  const pid = BigInt(cleaned);
+  const [meta, handles] = await Promise.all([
+    publicClient.readContract({
+      address: CONTRACTS.ACCUMULATION_VAULT,
+      abi: vaultAbi,
+      functionName: 'getProgramMeta',
+      args: [pid],
+    }),
+    publicClient.readContract({
+      address: CONTRACTS.ACCUMULATION_VAULT,
+      abi: vaultAbi,
+      functionName: 'getProgramHandles',
+      args: [pid],
+    }),
+  ]);
+
+  if (meta[0] === ZERO_ADDRESS) {
+    throw new Error(`Plan #${cleaned} does not exist on Chain 97 yet.`);
+  }
+
+  return {
+    programId: cleaned,
+    owner: meta[0],
+    auditor: meta[1],
+    auditorExpiresAt: Number(meta[2]),
+    anchorPriceFormatted: formatUnits(meta[3], 6),
+    clipSeq: Number(meta[4]),
+    active: Boolean(meta[5]),
+    handles: [
+      { key: 'targetBudget', label: 'Total hidden budget', handle: handles[0] },
+      { key: 'perClipCap', label: 'Max per buying step', handle: handles[1] },
+      { key: 'maxDeviationBps', label: 'Max price rise allowed', handle: handles[2] },
+      { key: 'reportedSpend', label: 'Running spent total', handle: handles[3] },
+      { key: 'lastClipUsdc', label: 'Latest step dollars', handle: handles[4] },
+      { key: 'lastClipShares', label: 'Latest step shares', handle: handles[5] },
+      { key: 'lastClipFilled', label: 'Latest buy vs. skip', handle: handles[6] },
+    ],
+  };
 }
